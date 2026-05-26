@@ -45,6 +45,12 @@
               "integration/bnpl",
               "integration/subscriptions"
             ]
+          },
+          {
+            "group": "Platform",
+            "pages": [
+              "integration/onboarding"
+            ]
           }
         ]
       },

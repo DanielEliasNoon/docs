@@ -1,0 +1,395 @@
+---
+title: Onboarding a New Business
+description: Step-by-step guide to registering a new marketplace or business unit onto the payment service
+---
+
+# Onboarding a New Business
+
+Adding a new business (marketplace, vertical, or partner) to the payment service requires **two PRs** — one in `st-payment-api` and one in `libpms` — plus credential and config changes per payment method. This guide covers all of it.
+
+Before you start, fill in the [NEW_MP_FORM.md](https://github.com/fastfishio/st-payment-api/blob/master/NEW_MP_FORM.md) in the repo and share it with the payments squad to agree on the values before opening PRs.
+
+---
+
+## Information to collect upfront
+
+| Field | Description | Example |
+|-------|-------------|---------|
+| **MP code** | Lowercase, no spaces. This is used everywhere. | `noonxl` |
+| **Display name** | Human-readable | `Noon XL` |
+| **Enum name** | PascalCase for Python enums | `NoonXL` |
+| **RefType** | `UPPER_SNAKE_CASE` — what kind of order/payment this represents | `ORDER` or `XL_ORDER` |
+| **PubSub topic** | Payment status update topic for this MP | `payment_updated_noonxl` |
+| **PMS PubSub topic** | PMS transaction status topic | `pms_transaction_status_updated_noonxl` |
+| **PP_CONFIG target** | Which existing MP's provider-split config to inherit (usually `noon`) | `noon` |
+| **Wallet ref type** | How the wallet service categorizes transactions (usually `order`) | `order` |
+| **Countries** | Which countries this MP will operate in | `AE`, `SA` |
+| **Payment methods** | Which methods to enable | `cc_noonpay`, `apple_pay`, `tabby` |
+
+---
+
+## PR 1 — st-payment-api
+
+### 1. Add the MP enum
+
+**File:** `src/libpayment/models/enums.py`
+
+Add to the `MP` class:
+
+```python
+class MP(StrEnum):
+    ...
+    NoonXL = 'noonxl'   # ← add this
+```
+
+---
+
+### 2. Add the RefType enum (if new)
+
+**File:** `src/libpayment/models/enums.py`
+
+Only needed if this business has a unique order category (not reusing `ORDER`):
+
+```python
+class RefTypes(StrEnum):
+    ...
+    XLOrder = 'XL_ORDER'   # ← add this
+```
+
+<Note>
+Most new businesses reuse `RefTypes.Order`. Only add a new RefType if the business needs a distinct payment history or routing — e.g., NowNow uses `NOWNOW_ORDER` because it always auto-captures.
+</Note>
+
+---
+
+### 3. Add PubSub topics
+
+**File:** `src/libutil/pub_sub.py`
+
+Add to `PubsubTopics`:
+
+```python
+class PubsubTopics(StrEnum):
+    ...
+    NoonXLPaymentUpdated = 'payment_updated_noonxl'
+    PMSTransactionStatusUpdatedNoonXL = 'pms_transaction_status_updated_noonxl'
+```
+
+---
+
+### 4. Wire up the MP-to-topic map
+
+**File:** `src/libpayment/models/pub_sub.py`
+
+Add to `MP_TO_TOPIC_MAP`:
+
+```python
+MP_TO_TOPIC_MAP = {
+    ...
+    MP.NoonXL: PubsubTopics.NoonXLPaymentUpdated,
+}
+```
+
+This means every time a transaction for this MP changes status, the topic gets a PubSub event.
+
+<Note>
+If the MP uses a custom `RefType` instead of `MP`, add to `REF_TYPE_TO_TOPIC_MAP` instead. See `RefTypes.FoodOrder` → `FoodPaymentUpdated` as an example.
+</Note>
+
+---
+
+### 5. Add to PP_CONFIG_MP_MAPING
+
+**File:** `src/libpayment/models/payment.py`
+
+This controls which routing config group the MP uses when `/pg/config` resolves a provider:
+
+```python
+PP_CONFIG_MP_MAPING = {
+    ...
+    MP.NoonXL: MP.NoonXL,   # use its own config entry
+    # OR:
+    MP.NoonXL: MP.NOON,     # inherit noon's provider split
+}
+```
+
+Use `MP.NoonXL: MP.NoonXL` only if this MP gets its own rows in the `PP_SPLIT_*` config vars (step 6). Otherwise use an existing MP like `MP.NOON` to inherit that config.
+
+---
+
+### 6. Add provider-split config entries (if standalone)
+
+**File:** `skaffold/configmap.yaml` (for dev/staging) + production config
+
+Only required if you used `MP.NoonXL: MP.NoonXL` above (the MP has its own provider split). Add an entry for the new MP to **all 12** `PP_SPLIT_*` vars that cover the countries it operates in.
+
+The 12 vars are `PP_SPLIT_{AE,SA,EG,GCC}_{CC,AP,PL}_CONFIG` (country × method).
+
+Start with `NOON_PAY: 100` and zeros on alternates — ops can rebalance later:
+
+```yaml
+PP_SPLIT_AE_CC_CONFIG: |
+  {
+    "noon": {"NOON_PAY": 70, "ADYEN": 30, "CHECKOUT": 0},
+    ...
+    "noonxl": {"NOON_PAY": 100, "ADYEN": 0, "CHECKOUT": 0}   ← add
+  }
+PP_SPLIT_SA_CC_CONFIG: |
+  { ..., "noonxl": {"NOON_PAY": 100, "NOON_PAY_SA": 0, "CHECKOUT": 0} }
+PP_SPLIT_EG_CC_CONFIG: |
+  { ..., "noonxl": {"NOON_PAY": 100, "CHECKOUT": 0} }
+PP_SPLIT_GCC_CC_CONFIG: |
+  { ..., "noonxl": {"NOON_PAY": 100, "ADYEN": 0} }
+# ... repeat for _AP_ and _PL_ variants
+```
+
+<Warning>
+Missing an entry in any of the 12 vars for a country this MP operates in will cause a `KeyError` at runtime when `/pg/config` is called. Add an entry for every country, even if the MP won't immediately launch there.
+</Warning>
+
+---
+
+### 7. Add test fixtures
+
+**File:** `tests/payment/data/ref_fixtures.toml`
+
+Add the new MP to the `Mp` table fixture (use the next available `id_mp`):
+
+```toml
+[[Mp]]
+id_mp = 21
+code = 'noonxl'
+name_en = 'noonxl'
+id_partner_owner = 9000
+is_active = 1
+```
+
+---
+
+### 8. Write a smoke test
+
+**File:** `tests/payment/test_noonpay.py`
+
+Add a `test_noonxl_initiate_and_authorize` test that creates an intent, completes it, and asserts the transaction reaches `AUTHORIZED`. Use an existing test like `test_noon_initiate_and_authorize` as the template.
+
+---
+
+### 9. Insert into the staging database
+
+Run this on the **staging** `ref` database and share the resulting `id_mp` back:
+
+```sql
+INSERT INTO ref.mp (code, is_active) VALUES ('noonxl', 1);
+-- Note the auto-incremented id_mp and use it in ref_fixtures.toml above
+```
+
+---
+
+## PR 2 — libpms
+
+### 1. Add the MP enum
+
+**File:** `src/libpms/models/enums.py`
+
+```python
+class MP(StrEnum):
+    ...
+    NoonXL = 'noonxl'
+```
+
+### 2. Wire up the PMS PubSub event
+
+**File:** `src/libpms/domain/external.py`
+
+Add an `elif` branch to `publish_transaction_status_updated`:
+
+```python
+elif mp_code == "noonxl":
+    event_topic = PubsubTopics.PMSTransactionStatusUpdatedNoonXL
+```
+
+---
+
+## Payment method credentials
+
+Different payment methods require their own secrets and config entries. Here's what each one needs per new business.
+
+---
+
+### Credit card + Apple Pay + Google Pay (NoonPay)
+
+**Secrets to update:** `NOONPAY_KEY_DICT`, `NOONPAY_BUSINESS_ID_DICT`, `NOONPAY_APP_ID_DICT`
+
+These are JSON dicts keyed by `mp_code`. Get the credentials from NoonPay and add an entry for the new business:
+
+```json
+// NOONPAY_KEY_DICT
+{ "noon": "...", "noonxl": "<api-key-from-noonpay>" }
+
+// NOONPAY_BUSINESS_ID_DICT  (the business identifier in NoonPay's system)
+{ "noon": "noon", "noonxl": "noonxl" }
+
+// NOONPAY_APP_ID_DICT  (the app identifier in NoonPay's system)
+{ "noon": "payment_api", "noonxl": "noonxl_payment" }
+```
+
+For **Saudi Arabia** routing, also update `NOONPAY_SA_KEY_DICT` with the same structure.
+
+**What to get from NoonPay:**
+- API key for the new business ID
+- Business ID string
+- App ID string
+- Apple Pay merchant certificate (if Apple Pay is enabled)
+
+---
+
+### Credit card + Apple Pay + Google Pay (Adyen)
+
+Adyen uses a **single API key** (`ADYEN_KEY`) shared across all marketplaces. What differs per marketplace is the **merchant account string** passed at payment time (`adyen_merchant_account` in the intent extras).
+
+The merchant account string is provided by Adyen when they create a sub-merchant account. It follows the pattern `{Brand}{Country}` — e.g., `NoonAE`, `NoonSA`, `NoonOneAE`.
+
+**No secret changes needed.** The calling service (e.g., `mp-noon-api`) passes the correct `adyen_merchant_account` in the intent `extras`. Confirm with the Adyen account manager what the new sub-merchant account name is and document it for the calling team.
+
+---
+
+### Tabby
+
+**Secret to update:** `TABBY_KEYS`
+
+JSON dict keyed by `mp_code`. Get the secret key from Tabby's merchant dashboard for the new business:
+
+```json
+{
+  "noon": "...",
+  "nooninstant": "...",
+  "noonxl": "<secret-key-from-tabby>"
+}
+```
+
+**Code change:** Add the new MP to `TABBY_MERCHANT_MAPS` in `src/libpayment/models/enums.py`. This maps `marketplace → currency → platform → Tabby merchant ID`:
+
+```python
+TABBY_MERCHANT_MAPS = {
+    ...
+    MP.NoonXL: {
+        Currencies.AED: {Platform.APP: 'NoonXLaeapp', Platform.WEB: 'NoonXLaeweb'},
+        Currencies.SAR: {Platform.APP: 'NoonXLsaapp', Platform.WEB: 'NoonXLsaweb'},
+    },
+}
+```
+
+**What to get from Tabby:**
+- Secret API key
+- Merchant IDs per currency + platform (or a single merchant ID if Tabby doesn't segment)
+- Confirmation that the new business account is created and approved in Tabby's system
+
+---
+
+### Tamara
+
+**Secret to update:** `TAMARA_KEYS`
+
+JSON dict keyed by `mp_code`:
+
+```json
+{
+  "noon": "...",
+  "nooninstant": "...",
+  "noonxl": "<token-from-tamara>"
+}
+```
+
+**What to get from Tamara:**
+- Merchant token (Bearer token for their API)
+- Merchant account ID or store ID
+- Confirmation the account is approved in Tamara's portal
+
+---
+
+### valU (Egypt only)
+
+valU uses **mTLS** (mutual TLS) — client certificate authentication — rather than API keys.
+
+**Secrets to update:**
+- `VALU_SSL_CERT_PEM` — path to the client certificate PEM file
+- `VALU_SSL_PRIVATE_KEY_PEM` — path to the private key PEM file
+
+**What to get from valU:**
+- Client certificate + private key for the new business (they issue it after merchant agreement)
+- Vendor ID, Store ID, and Product ID (used in campaign code mapping)
+
+**Code change:** If a campaign code applies, add to `CAMPAIGN_CODE_MAP` in configmap:
+
+```yaml
+CAMPAIGN_CODE_MAP: |
+  {
+    "valu_eg_noonxl_sth": "VALU_AGG_ID:VALU_VENDOR_ID:VALU_PRODUCT_ID:VALU_STORE_ID"
+  }
+```
+
+---
+
+### Souhoola / Halan (Egypt only)
+
+These are configured similarly to valU — API credentials issued directly by the provider after a merchant agreement. Contact the payments squad for the specific secret names, as they follow the same mTLS pattern.
+
+---
+
+### ADCB Touchpoints (UAE only)
+
+ADCB Touchpoints requires **mTLS client certificates** issued by ADCB. It is currently only supported for specific UAE business units.
+
+**Secrets to update:**
+- `ADCB_SSL_CERT_PEM`
+- `ADCB_SSL_PRIVATE_KEY_PEM`
+- `ADCB_RSA_PUBLIC_INSTANT` or `ADCB_RSA_PUBLIC_FOOD` (RSA key per business type)
+
+This method is not a standard onboarding item — contact the payments squad before attempting to enable it for a new business.
+
+---
+
+## After both PRs are merged
+
+1. **Downstream consumer:** The new business's API must subscribe to the `pms_transaction_status_updated_<mp_code>` PubSub topic and handle status update events. This is the trigger for order state transitions on the MP side.
+
+2. **The 30-second sync worker** in PMS will serve as a fallback for capture confirmation regardless, but the PubSub consumer is the primary path.
+
+3. **Staging smoke test:** Create a test order through the full flow (intent → complete → status → capture) in staging to verify end-to-end before production rollout.
+
+4. **Production config:** Replicate the configmap changes (PP_SPLIT vars and any new secret entries) in the production secrets manager. The payments squad owns this step.
+
+---
+
+## Quick checklist
+
+```
+st-payment-api PR
+ ☐ MP enum entry in enums.py
+ ☐ RefType enum entry (if new)
+ ☐ PubsubTopics entries (payment + PMS) in pub_sub.py
+ ☐ MP_TO_TOPIC_MAP entry in libpayment/models/pub_sub.py
+ ☐ PP_CONFIG_MP_MAPING entry in payment.py
+ ☐ PP_SPLIT_* configmap entries (if standalone config)
+ ☐ ref_fixtures.toml entry
+ ☐ Smoke test added
+ ☐ Staging DB INSERT done, id_mp confirmed
+
+libpms PR
+ ☐ MP enum entry
+ ☐ PubSub event routing in domain/external.py
+
+Credentials (per payment method)
+ ☐ NoonPay: NOONPAY_KEY_DICT + NOONPAY_BUSINESS_ID_DICT + NOONPAY_APP_ID_DICT
+ ☐ NoonPay SA: NOONPAY_SA_KEY_DICT (if SA is in scope)
+ ☐ Adyen: confirm adyen_merchant_account string with calling team
+ ☐ Tabby: TABBY_KEYS + TABBY_MERCHANT_MAPS code entry
+ ☐ Tamara: TAMARA_KEYS
+ ☐ valU: SSL cert + private key + CAMPAIGN_CODE_MAP
+ ☐ Souhoola / Halan: credentials from provider
+
+Post-merge
+ ☐ Downstream PubSub consumer wired on MP's API side
+ ☐ End-to-end staging smoke test passed
+ ☐ Production secrets updated
+```
