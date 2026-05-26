@@ -1,0 +1,81 @@
+---
+title: "POST /customer/tokens"
+description: "Save a new card for future payments"
+---
+
+# POST /customer/tokens
+
+**Public API** — requires customer auth token.
+
+Tokenizes and saves a new credit or debit card for the authenticated customer. Returns the updated list of the customer's saved cards.
+
+**Also available at:** `POST /cardtokens`
+
+## Request
+
+```
+POST /customer/tokens
+```
+
+```json
+{
+  "cc_number": "<rsa-encrypted-card-number>",
+  "cc_expiry_month": "12",
+  "cc_expiry_year": "2027",
+  "cvv": "<rsa-encrypted-cvv>",
+  "holder_name": "John Doe",
+  "remember_card": true,
+  "public_key_name": "key-2024-01"
+}
+```
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `cc_number` | `string` | Yes | RSA-encrypted card number (encrypt using key from `/customer/tokens/init`) |
+| `cc_expiry_month` | `string` | Yes | Two-digit month: `01`–`12` |
+| `cc_expiry_year` | `string` | Yes | Four-digit year (`YYYY`) or two-digit (`YY`) |
+| `cvv` | `string` | Yes | RSA-encrypted card CVV |
+| `holder_name` | `string` | No | Cardholder name. English letters, spaces, and `' \` ~ . -` only. Max 26 characters. |
+| `remember_card` | `boolean` | No | If `false`, the card is used for this transaction only and is not shown in the customer's saved card list. Default: `true`. |
+| `public_key_name` | `string` | No | Key name from `/customer/tokens/init` (used to identify which key was used for encryption) |
+
+## Response
+
+```json
+{
+  "id_created": 98765,
+  "data": [
+    {
+      "id_token": 98765,
+      "cc_masked": "411111xxxxxx1111",
+      "cc_type": "VISA",
+      "cc_expiry": "12/27",
+      "is_default": true
+    },
+    {
+      "id_token": 98764,
+      "cc_masked": "555555xxxxxx4444",
+      "cc_type": "MASTERCARD",
+      "cc_expiry": "06/26",
+      "is_default": false
+    }
+  ]
+}
+```
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `id_created` | `integer` | The `id_token` of the newly created card. Use as `card_code` in payment APIs. |
+| `data` | `array` | Updated list of the customer's saved cards |
+
+## Card holder name validation
+
+- English letters, spaces, and the following special characters only: `' \` ~ . -`
+- Maximum 26 characters
+- At least 2 consecutive non-space characters
+
+## Notes
+
+- If a card with the same number already exists for this customer, the existing card is returned rather than creating a duplicate.
+- When `remember_card: false`, `id_created` is still returned and can be used as `card_code` in the immediate payment, but the card is excluded from the `data` list.
+- The card is tokenized with the provider determined by `get_token_provider_code()` based on country and marketplace.

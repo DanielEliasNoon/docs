@@ -1,0 +1,146 @@
+---
+title: Credit Card Integration
+description: Accept credit card payments using stored card tokens
+---
+
+# Credit Card Integration
+
+Credit card payments use the `cc_noonpay` payment method and can be processed by either `NOON_PAY` or `ADYEN` depending on routing configuration.
+
+## Flow overview
+
+```
+1. Customer adds card → POST /customer/tokens
+2. At checkout → POST /pg/config (card_code + currency)
+3. Complete payment → POST /paymentintent/complete (card_code + encrypted CVV)
+```
+
+---
+
+## Step 1 — Initialize card tokenization
+
+Before the customer enters card details, fetch the public encryption key:
+
+```bash
+GET /customer/tokens/init
+```
+
+Response:
+```json
+{
+  "public_key": "-----BEGIN PUBLIC KEY-----\n...",
+  "public_key_name": "key-2024-01"
+}
+```
+
+Use the public key to encrypt the CVV and card number client-side before sending to the API.
+
+---
+
+## Step 2 — Save a card
+
+```bash
+POST /customer/tokens
+```
+
+```json
+{
+  "cc_number": "<encrypted-card-number>",
+  "cc_expiry_month": "12",
+  "cc_expiry_year": "2027",
+  "cvv": "<encrypted-cvv>",
+  "holder_name": "John Doe",
+  "remember_card": true
+}
+```
+
+| Field | Required | Description |
+|-------|----------|-------------|
+| `cc_number` | Yes | RSA-encrypted card number |
+| `cc_expiry_month` | Yes | Two-digit month: `01`–`12` |
+| `cc_expiry_year` | Yes | Four-digit year: `YYYY` |
+| `cvv` | Yes | RSA-encrypted CVV |
+| `holder_name` | No | Cardholder name (English letters, max 26 chars) |
+| `remember_card` | No | If `false`, the card is used once and excluded from the returned card list |
+
+Returns the updated list of saved cards plus `id_created` (the new card's `id_token`).
+
+---
+
+## Step 3 — Resolve the payment provider
+
+```bash
+POST /pg/config
+```
+
+```json
+{
+  "customer_code": "cust_abc123",
+  "currency_code": "AED",
+  "business_id": "noon",
+  "card_code": 98765,
+  "payment_method_code": "cc_noonpay"
+}
+```
+
+The response includes:
+- `payment_provider_code` — `NOON_PAY` or `ADYEN`
+- `subscription_id` — active subscription tied to this card (if any)
+- `card` — card details for populating the UI
+
+---
+
+## Step 4 — Complete the payment
+
+```bash
+POST /paymentintent/complete
+```
+
+```json
+{
+  "client_secret": "cs_live_...",
+  "payment_method_code": "cc_noonpay",
+  "payment_provider_code": "NOON_PAY",
+  "card_code": 98765,
+  "cvv": "<encrypted-cvv>"
+}
+```
+
+<Note>
+The CVV must be re-encrypted using the public key fetched from `/customer/tokens/init` — do not cache the encrypted value.
+</Note>
+
+---
+
+## EMI (Installments)
+
+To pay in installments, include `id_emi_plan` in the payment intent `extras`:
+
+```json
+{
+  "extras": {
+    "id_emi_plan": 42
+  }
+}
+```
+
+Available EMI plans for a card are returned in `/checkout/config` under each card's `emi_plans` array. A plan may be marked `is_disabled: true` with `disabled_reason_code: "emi_exhausted"` if the customer has reached their monthly limit.
+
+---
+
+## 3DS authentication
+
+Cards may require 3DS authentication. When `complete` returns a `redirect_url`, display it in a webview or redirect the browser. After the customer completes 3DS, poll `/paymentintent/status` to get the final result.
+
+To **force** 3DS challenge mode, set `challenge_3ds: true` in the intent extras. Only supported with `ADYEN`.
+
+---
+
+## Managing saved cards
+
+| Action | Endpoint |
+|--------|----------|
+| List cards | `GET /customer/paymentcards` |
+| Delete a card | `DELETE /customer/paymentcards/{id_token}` |
+| Set default | `POST /customer/paymentcards/{id_token}/default` |
+| Update nickname | `POST /customer/paymentcards/nickname` |

@@ -1,0 +1,49 @@
+---
+title: "POST /customer/paymentcards/{id_token}/default"
+description: "Set a card as the customer's default payment card"
+---
+
+# POST /customer/paymentcards/{id_token}/default
+
+**Public API** — requires customer auth token.
+
+Sets the specified card as the customer's default payment card. Returns the updated card list.
+
+**Also available at:** `POST /cardtokens/{id_token}`
+
+## Request
+
+```
+POST /customer/paymentcards/{id_token}/default
+```
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `id_token` | `integer` | The card token ID to set as default |
+
+No request body.
+
+## Response
+
+Returns the updated list of the customer's saved cards, with the specified card marked `is_default: true`.
+
+```json
+{
+  "data": [
+    {
+      "id_token": 98764,
+      "cc_masked": "555555xxxxxx4444",
+      "cc_type": "MASTERCARD",
+      "cc_expiry": "06/26",
+      "is_default": true
+    },
+    {
+      "id_token": 98765,
+      "cc_masked": "411111xxxxxx1111",
+      "cc_type": "VISA",
+      "cc_expiry": "12/27",
+      "is_default": false
+    }
+  ]
+}
+```

@@ -1,0 +1,96 @@
+---
+title: "POST /paymentintent/complete"
+description: "Complete a payment intent — initiates the actual charge"
+---
+
+# POST /paymentintent/complete
+
+**Public API** — requires customer auth token.
+
+Initiates the actual payment authorization. This is the main action the customer takes at the point of purchase. The result may be immediate (card payment) or redirect-based (BNPL, 3DS).
+
+## Request
+
+```
+POST /paymentintent/complete
+```
+
+```json
+{
+  "client_secret": "cs_live_abc123xyz",
+  "payment_method_code": "cc_noonpay",
+  "payment_provider_code": "NOON_PAY",
+  "card_code": 98765,
+  "cvv": "<encrypted-cvv>"
+}
+```
+
+## Request fields
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `client_secret` | `string` | Yes | The `client_secret` returned from `POST /paymentintent/create` |
+| `payment_method_code` | `string` | Yes | How the customer is paying. See [Payment Methods](/reference/payment-methods). |
+| `payment_provider_code` | `string` | No | Provider resolved from `/pg/config`. Required for `cc_noonpay`, `apple_pay`, `google_pay`. |
+| `card_code` | `integer` | No | Saved card token ID. Required for `cc_noonpay`. |
+| `cvv` | `string` | No | RSA-encrypted CVV. Required for credit card payments. |
+| `apple_pay_token` | `string` | No | Raw Apple Pay payment token JSON. Required for `apple_pay`. |
+| `google_pay_token` | `string` | No | Google Pay payment token string. Required for `google_pay`. |
+| `adcb_token_code` | `string` | No | ADCB Touchpoints token. Required for `adcb_touchpoints`. |
+| `valu_tenor_month` | `integer` | No | Selected installment period for `valu` payments. |
+
+## Response
+
+```json
+{
+  "status": "AUTHORIZED",
+  "payment_provider_code": "NOON_PAY",
+  "payment_method_code": "cc_noonpay",
+  "authorized_amount": "199.00",
+  "captured_amount": "0.00",
+  "redirect_url": null,
+  "error_code": null,
+  "error_message": null,
+  "error_hint": null
+}
+```
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `status` | `string` | Current transaction status. See [Transaction Statuses](/reference/transaction-statuses). |
+| `payment_provider_code` | `string` | Provider that processed the payment |
+| `authorized_amount` | `Decimal` | Amount authorized |
+| `captured_amount` | `Decimal` | Amount captured (0 if not auto-captured) |
+| `redirect_url` | `string\|null` | URL to redirect the customer to for 3DS or BNPL. Present when `status` is a redirect state. |
+| `error_code` | `string\|null` | Machine-readable error code from the payment provider |
+| `error_message` | `string\|null` | Human-readable error message |
+| `error_hint` | `string\|null` | Actionable hint for the customer (e.g., "Check your card details") |
+
+## Status flow after completion
+
+```
+INITIATED → (3DS redirect?) → AUTHENTICATED → AUTHORIZED
+                                                  ↓
+                                            CAPTURED (if auto-capture)
+```
+
+For BNPL:
+```
+PAYMENT_READY_TO_REDIRECT → (customer redirected) → AUTHORIZED or FAILED
+```
+
+## Handling redirects
+
+When `redirect_url` is present, display it to the customer:
+- **3DS**: embed in a WebView (iOS/Android) or redirect (web). After return, poll `/paymentintent/status`.
+- **BNPL** (Tabby, Tamara, valU): redirect to the provider's checkout. Provider redirects back to your return URL after approval/rejection.
+
+## Retry behavior
+
+The endpoint retries up to **3 times** automatically on transient failures. If the same order has more than 5 failures in 5 minutes, subsequent requests are rate-limited with a `429` response.
+
+## Notes
+
+- Do not call `complete` more than once concurrently for the same `client_secret`.
+- The `cvv` must be encrypted using the RSA public key from `GET /checkout/config`, not cached.
+- For subscriptions, if the intent has `subscription_id` in extras, the charge goes through MIT flow — `card_code` and `cvv` are not required.

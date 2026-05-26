@@ -1,0 +1,112 @@
+---
+title: Core Concepts
+description: Understand the key building blocks before integrating
+---
+
+# Core Concepts
+
+## Payment Intent
+
+A **Payment Intent** represents a customer's intention to pay a specific amount for a specific order. It is created server-side before any payment UI is shown to the customer.
+
+Key fields:
+- `client_secret` — opaque token handed to the frontend; used to complete the payment
+- `external_ref` — your order reference (e.g., order ID)
+- `ref_type` — category of the payment (ORDER, FOOD_ORDER, SUBSCRIPTION, etc.)
+- `amount` — the amount to charge, in the currency's minor unit rules
+- `extras` — optional metadata: payment category, EMI plan, subscription ID, return URL
+
+Once created, an intent is fulfilled by calling `POST /paymentintent/complete` from the frontend.
+
+---
+
+## Transaction
+
+A **Transaction** is created when payment completion begins. It records:
+- Which payment provider was chosen
+- The current status through the payment lifecycle
+- Authorized, captured, refunded, and reversed amounts
+- The card token or wallet token used
+
+A single intent typically has one transaction, but retry scenarios can produce multiple.
+
+---
+
+## Payment Provider vs Payment Method
+
+These are distinct concepts:
+
+| Concept | What it is | Examples |
+|---------|-----------|---------|
+| **Payment Method** | How the customer pays | `cc_noonpay`, `apple_pay`, `google_pay`, `tabby`, `tamara`, `valu` |
+| **Payment Provider** | The underlying processor handling the charge | `NOON_PAY`, `ADYEN`, `TABBY`, `TAMARA`, `VALU` |
+
+A single payment method can be processed by multiple providers. For example, `cc_noonpay` may go to either `NOON_PAY` or `ADYEN` depending on routing configuration.
+
+---
+
+## Provider Routing
+
+Before completing a payment, the frontend calls `POST /pg/config` to learn which payment provider to use. This is required because:
+
+1. Provider routing weights are configured **server-side** and change without client releases
+2. Apple Pay certificate decryption must happen on the correct provider
+
+The routing logic (in priority order):
+
+1. **Customer whitelist** — specific customers may be pinned to a provider
+2. **Credit card routing** — weight table per country and marketplace
+3. **Apple Pay** — UAE always uses `NOON_PAY` (certificate requirement); other countries follow config
+4. **Google Pay** — traffic-split between `NOON_PAY` and `ADYEN` by server-configured percentage
+
+<Warning>
+Never cache the `/pg/config` response across sessions. Routing weights update server-side at any time without a client release. Always fetch fresh before starting a new payment.
+</Warning>
+
+---
+
+## Card Token
+
+A **Card Token** is a stored representation of a customer's payment card. The raw card number is never stored; instead, a tokenization provider (NoonPay or Adyen) holds the card data and returns a token.
+
+Key properties:
+- `id_token` — internal integer ID, used as `card_code` in most APIs
+- `cc_masked` — masked PAN, e.g. `411111xxxxxx1111`
+- `cc_type` — card network: VISA, MASTERCARD, MADA, AMEX, etc.
+- `is_default` — whether this is the customer's default card
+- `subscription_id` — active recurring subscription tied to this card (if any)
+- `emi_plans` — available installment plans for this card's BIN
+
+---
+
+## Subscription
+
+A **Subscription** (also called MIT — Merchant Initiated Transaction) allows Noon to charge a customer's card without requiring re-authentication each time.
+
+Subscriptions are created with a **penny drop** (1 unit currency authorization) that verifies the card and creates the subscription reference. Subsequent charges use the stored subscription ID.
+
+---
+
+## Payment Management Service (PMS)
+
+The **PMS** (`apppms`) is the layer that handles post-authorization operations:
+- **Capture** — capture a previously authorized hold
+- **Refund** — refund a captured amount (partial or full)
+- **Reverse** — cancel an authorized but uncaptured transaction
+- **Sync** — reconcile transaction status with the payment provider
+
+PMS operations are orchestrated through **Temporal workflows** to guarantee durability and exactly-once execution.
+
+---
+
+## Wallet / Noon Credits
+
+Noon customers have a **credits wallet** that can be used to offset payment amounts. The wallet balance is fetched as part of the checkout config. Wallet operations (top-up, deduction) are handled by a separate wallet service that `st-payment-api` calls internally.
+
+Device verification may be required before a customer can use wallet credits.
+
+---
+
+## EMI Plans
+
+**EMI (Equal Monthly Installments)** plans allow customers to split a credit card payment into interest-bearing or interest-free installments, processed at the bank level. Plans are BIN-specific (tied to the card's issuing bank) and filtered by country and marketplace. Usage quotas may be enforced monthly per card.

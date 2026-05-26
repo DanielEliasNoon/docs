@@ -1,0 +1,107 @@
+---
+title: Subscriptions (MIT)
+description: Set up and charge recurring subscriptions
+---
+
+# Subscriptions (MIT)
+
+A **subscription** (Merchant-Initiated Transaction) allows Noon to charge a customer's card in the future without requiring re-authentication. Common use cases: VIP membership renewal, food meal plans, NowNow delivery subscriptions.
+
+## How it works
+
+1. **Create subscription** — a penny-drop (1 unit) authorization verifies the card and registers it for MIT with the payment provider.
+2. **Store the subscription ID** — returned on successful creation. Your backend stores this.
+3. **Charge subscription** — future charges use the `subscription_id` to skip 3DS and re-authentication.
+
+---
+
+## Creating a subscription
+
+Subscriptions are created from the frontend with a customer token.
+
+```bash
+POST /subscription/create
+```
+
+```json
+{
+  "payment_method_code": "cc_noonpay",
+  "payment_provider_code": "NOON_PAY",
+  "card_code": 98765,
+  "cvv": "<encrypted-cvv>"
+}
+```
+
+For Apple Pay or Google Pay subscriptions, pass the wallet token instead of `card_code`.
+
+The penny drop (1 AED / 1 SAR etc.) is charged and immediately reversed. On success, a `subscription_id` is returned.
+
+```json
+{
+  "status": "CAPTURED",
+  "subscription_id": "sub_abc123xyz"
+}
+```
+
+---
+
+## Checking subscription status
+
+```bash
+POST /subscription/status
+```
+
+```json
+{
+  "client_secret": "cs_live_..."
+}
+```
+
+---
+
+## Charging a subscription (backend)
+
+Subscription charges are initiated server-side via the private API using the `subscription_id` stored from creation. This is a backend-to-backend call — no customer interaction is required.
+
+Include `subscription_id` in the payment intent `extras`:
+
+```json
+{
+  "extras": {
+    "subscription_id": "sub_abc123xyz"
+  }
+}
+```
+
+Then complete the payment through the internal `complete_intent_private` endpoint (service-to-service only). The system retrieves the card token and provider from the subscription record automatically.
+
+---
+
+## Subscription lifecycle
+
+| State | Meaning |
+|-------|---------|
+| Active | Subscription is valid and can be charged |
+| Deactivated | Card was updated or subscription was cancelled |
+
+When a new card is added and a new subscription is created for the same customer + marketplace + currency, the old subscription is automatically deactivated.
+
+---
+
+## Supported payment methods for subscriptions
+
+| Method | Supported |
+|--------|-----------|
+| `cc_noonpay` | Yes |
+| `apple_pay` | Yes |
+| `google_pay` | Yes |
+| `boku` | Yes (carrier billing) |
+| BNPL (tabby, tamara, etc.) | No |
+
+---
+
+## Notes
+
+- The penny drop is always `1` unit of the country's currency (e.g., 1 AED, 1 SAR).
+- Subscriptions are provider-specific: a card may have separate subscriptions for `NOON_PAY` and `ADYEN`.
+- For VIP subscriptions, the fixed marketplace is `noon_one` and the Adyen merchant account is `NoonOne_AE`.

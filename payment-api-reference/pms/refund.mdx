@@ -1,0 +1,86 @@
+---
+title: "Refunds & Reversals"
+description: "Refund captured payments or reverse uncaptured authorizations"
+---
+
+# Refunds & Reversals
+
+**Private API** — service-to-service only.
+
+Post-authorization financial operations are managed by the Payment Management Service (PMS). Operations are orchestrated through Temporal workflows for guaranteed durability.
+
+## Refund a captured payment
+
+Refunds return captured funds to the customer. Partial refunds are supported.
+
+```
+POST /pms/refund
+```
+
+```json
+{
+  "id_mp": 1,
+  "ref_type": "ORDER",
+  "external_ref": "noon-order-123456",
+  "amount": "50.00",
+  "reason": "Customer return"
+}
+```
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `id_mp` | `integer` | Yes | Marketplace ID |
+| `ref_type` | `string` | Yes | Reference type |
+| `external_ref` | `string` | Yes | Order reference |
+| `amount` | `Decimal` | Yes | Amount to refund. Must be ≤ `captured_amount - refunded_amount`. |
+| `reason` | `string` | No | Reason for refund (passed to payment provider) |
+
+### Refund constraints
+
+| Condition | Behavior |
+|-----------|---------|
+| `amount > remaining refundable` | Error: `Cant refund a {status} transaction` |
+| Transaction not yet captured | Error: `Transaction has not been captured yet` |
+| Transaction already fully refunded | Error: `Cant refund a REFUNDED transaction` |
+
+---
+
+## Reverse an authorization
+
+Reversals cancel an authorized hold before capture. Use this when an order is cancelled before fulfillment.
+
+```
+POST /pms/reverse
+```
+
+```json
+{
+  "id_mp": 1,
+  "ref_type": "ORDER",
+  "external_ref": "noon-order-123456"
+}
+```
+
+### Reversal constraints
+
+| Condition | Behavior |
+|-----------|---------|
+| Transaction already captured | Error: `Cant reverse a CAPTURED transaction` |
+| Transaction already reversed | Error: `Cant reverse a REVERSED transaction` |
+
+---
+
+## PMS Temporal workflows
+
+PMS operations run as Temporal workflows:
+- **At-least-once delivery**: if the service crashes mid-operation, the workflow resumes.
+- **Idempotency**: duplicate requests for the same operation are deduplicated via idempotency keys.
+- **Reconciliation**: a reconciliation workflow periodically syncs transaction states with the payment provider.
+
+If a refund or reversal appears stuck in `PENDING` state, contact the payments squad — the workflow may need manual intervention.
+
+---
+
+## BNPL refunds
+
+BNPL providers (Tabby, Tamara, valU, Souhoola, Halan) each have their own refund flow. The PMS abstracts these into the same interface — the correct provider API is called based on the `payment_provider_code` on the transaction.

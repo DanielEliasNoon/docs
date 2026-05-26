@@ -1,0 +1,157 @@
+---
+title: BNPL Integration
+description: Buy Now Pay Later providers — Tabby, Tamara, valU, Souhoola, Halan
+---
+
+# Buy Now Pay Later (BNPL)
+
+Noon supports five BNPL providers, each with their own eligibility rules, redirect flows, and installment structures.
+
+## Supported providers
+
+| Provider | Method Code | Countries | Type |
+|----------|-------------|-----------|------|
+| **Tabby** | `tabby` | AE, SA | Pay in 4 / Pay Later |
+| **Tamara** | `tamara` | AE, SA | Pay in 3/4 / Pay Later |
+| **valU** | `valu` | EG | EMI (bank-issued installments) |
+| **Souhoola** | `souhoola` | EG | BNPL installments |
+| **Halan** | `halan` | EG | BNPL installments |
+
+---
+
+## Tabby
+
+Tabby lets customers pay in 4 interest-free installments or delay payment by 30 days.
+
+### Check available payment types
+
+Before showing Tabby as an option, verify eligibility:
+
+```bash
+POST /payment_provider/tabby/available_payment_types
+```
+
+Returns the available Tabby payment types for the current cart value and customer.
+
+### Complete a Tabby payment
+
+```bash
+POST /paymentintent/complete
+```
+
+```json
+{
+  "client_secret": "cs_live_...",
+  "payment_method_code": "tabby"
+}
+```
+
+The response includes a `redirect_url`. Redirect the customer to Tabby's checkout. After approval, Tabby redirects back and you poll `/paymentintent/status`.
+
+---
+
+## Tamara
+
+Similar flow to Tabby — redirect-based checkout.
+
+### Check available payment types
+
+```bash
+POST /payment_provider/tamara/available_payment_types
+```
+
+### Complete a Tamara payment
+
+```bash
+POST /paymentintent/complete
+```
+
+```json
+{
+  "client_secret": "cs_live_...",
+  "payment_method_code": "tamara"
+}
+```
+
+The customer is redirected to Tamara for approval, then returns.
+
+---
+
+## valU (Egypt)
+
+valU is an Egyptian fintech BNPL. It requires the customer to be registered with valU and select a **tenor** (installment period).
+
+### Available tenures
+
+Fetch available valU tenors for the customer:
+
+```bash
+POST /paymentintent/complete
+```
+
+Send with `payment_method_code: "valu"` and `valu_tenor_month: 0` first to receive the available tenors list.
+
+Then complete with the selected tenor:
+
+```json
+{
+  "client_secret": "cs_live_...",
+  "payment_method_code": "valu",
+  "valu_tenor_month": 6
+}
+```
+
+The flow is OTP-based — valU sends an OTP to the customer's registered phone. The frontend submits the OTP through a separate valU-specific endpoint.
+
+---
+
+## Souhoola (Egypt)
+
+Souhoola is an Egyptian BNPL provider with an installment loan model.
+
+```json
+{
+  "client_secret": "cs_live_...",
+  "payment_method_code": "souhoola"
+}
+```
+
+Souhoola issues a loan number (`souhoola_loan_number`) and requires OTP verification. The customer selects a tenor.
+
+---
+
+## Halan (Egypt)
+
+Halan is a fintech BNPL available in Egypt. The integration follows a redirect + OTP pattern.
+
+```json
+{
+  "client_secret": "cs_live_...",
+  "payment_method_code": "halan"
+}
+```
+
+---
+
+## BNPL status polling
+
+All BNPL flows are redirect-based. After the redirect, poll:
+
+```bash
+POST /paymentintent/status
+```
+
+```json
+{
+  "client_secret": "cs_live_..."
+}
+```
+
+Terminal success states: `AUTHORIZED` or `CAPTURED`.  
+Terminal failure states: `FAILED`, `DECLINED`, `CANCELLED`, `REJECTED`, `EXPIRED`.
+
+---
+
+## Notes on BNPL refunds
+
+BNPL refunds are processed through the PMS (Payment Management Service). Each provider has its own refund API, but the interface is unified. Contact the payments squad for settlement reconciliation details.

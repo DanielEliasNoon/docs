@@ -1,0 +1,113 @@
+---
+title: "POST /paymentintent/create"
+description: "Create a payment intent and receive a client_secret to hand to the frontend"
+---
+
+# POST /paymentintent/create
+
+**Private API** — service-to-service only.
+
+Creates a payment intent for a given order. Returns a `client_secret` that the frontend uses to complete the payment. This must be called before showing the payment UI to the customer.
+
+## Request
+
+```
+POST /paymentintent/create
+```
+
+```json
+{
+  "id_mp": 1,
+  "ref_type": "ORDER",
+  "external_ref": "noon-order-123456",
+  "customer_code": "cust_abc123",
+  "amount": "199.00",
+  "currency_code": "AED",
+  "address_code": "addr_001",
+  "address_version": "1",
+  "extras": {
+    "country_code": "AE",
+    "payment_category": "secure3dsCvv",
+    "adyen_merchant_account": "NoonAE",
+    "should_auto_capture": false,
+    "create_subscription": false,
+    "subscription_id": null,
+    "id_emi_plan": null,
+    "challenge_3ds": false,
+    "return_url": "https://noon.com/payment/return",
+    "payment_method_code": null,
+    "payment_provider_code": null
+  }
+}
+```
+
+## Request fields
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `id_mp` | `integer` | Yes | Internal marketplace ID |
+| `ref_type` | `string` | Yes | Reference type. See [ref_type values](#ref_type-values). |
+| `external_ref` | `string` | Yes | Your order/reference identifier. Must be unique per `id_mp` + `ref_type`. |
+| `customer_code` | `string` | Yes | Unique customer identifier (max 36 chars) |
+| `amount` | `Decimal` | Yes | Amount to charge. Must be greater than 0. |
+| `currency_code` | `string` | Yes | ISO 4217: `AED`, `SAR`, `EGP`, `KWD`, `BHD` |
+| `address_code` | `string` | No | Customer delivery address identifier |
+| `address_version` | `string` | No | Address version for address verification in 3DS |
+| `extras.country_code` | `string` | Yes | Country of the transaction: `AE`, `SA`, `EG`, `KW`, `BH` |
+| `extras.payment_category` | `string` | No | Order category for fraud engine routing (e.g., `secure3dsCvv`, `ApplePay`) |
+| `extras.adyen_merchant_account` | `string` | No | Adyen merchant account string. Required if this order can route to Adyen. |
+| `extras.should_auto_capture` | `boolean` | No | Capture immediately on authorization. Default: `false`. Forced `true` for `NOWNOW_ORDER` and food tips. |
+| `extras.create_subscription` | `boolean` | No | Create a recurring subscription on successful authorization |
+| `extras.subscription_id` | `string` | No | Existing subscription ID (for recurring charges) |
+| `extras.id_emi_plan` | `integer` | No | EMI plan ID for installment payment |
+| `extras.challenge_3ds` | `boolean` | No | Force 3DS challenge mode (only supported on Adyen). Default: `false`. |
+| `extras.return_url` | `string` | No | URL to redirect to after 3DS or BNPL redirect flow |
+| `extras.payment_method_code` | `string` | No | Lock the intent to a specific payment method |
+| `extras.payment_provider_code` | `string` | No | Preferred provider code (advisory, may be overridden by routing) |
+| `extras.items` | `array` | No | Line items (required by some BNPL providers) |
+
+## ref_type values
+
+| Value | Description |
+|-------|-------------|
+| `ORDER` | Standard marketplace order |
+| `FOOD_ORDER` | Noon Food order |
+| `VIP_SUBSCRIPTION` | VIP membership subscription charge |
+| `VIP_SUBSCRIPTION_PENNY_DROP` | VIP subscription verification (penny drop) |
+| `SUBSCRIPTION` | Generic subscription charge |
+| `SUBSCRIPTION_CIT` | Subscription customer-initiated transaction |
+| `TOPUP` | Wallet top-up |
+| `POST_ORDER_TIP` | Post-delivery tip |
+| `FOOD_MEAL_PLAN` | Noon Food meal plan charge |
+| `NOWNOW_ORDER` | NowNow (hyperlocal) order |
+| `NOWNOW_SUBSCRIPTION` | NowNow subscription |
+| `GAMECARDS_ORDER` | Game cards purchase |
+| `SNOOZ_PENNY_DROP` | Snooz verification |
+| `SNOOZ_PAYMENT` | Snooz wallet payment |
+| `WASH_ORDER` | Noon Wash order |
+| `GUEST_PAYMENT` | Guest (unauthenticated) payment |
+| `OUT` | Noon Out (dine-out) |
+
+## Response
+
+```json
+{
+  "client_secret": "cs_live_abc123xyz",
+  "id_mp": 1,
+  "ref_type": "ORDER",
+  "external_ref": "noon-order-123456",
+  "customer_code": "cust_abc123",
+  "amount": "199.00",
+  "currency_code": "AED"
+}
+```
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `client_secret` | `string` | Opaque token — pass to frontend for payment completion |
+
+## Notes
+
+- If an intent already exists for the same `id_mp` + `ref_type` + `external_ref`, it is returned as-is (idempotent).
+- The `client_secret` is the only field the frontend needs. Do not expose other intent fields to the client.
+- For BNPL providers (Tabby, Tamara), include `extras.items` with line item details as they may be required for eligibility assessment.

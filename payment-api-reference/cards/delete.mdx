@@ -1,0 +1,48 @@
+---
+title: "DELETE /customer/paymentcards/{id_token}"
+description: "Delete a saved card"
+---
+
+# DELETE /customer/paymentcards/{id_token}
+
+**Public API** — requires customer auth token.
+
+Removes a saved card from the customer's account. Returns the updated card list.
+
+**Also available at:** `POST /delete/cardtokens/{id_token}`, `DELETE /cardtokens/{id_token}`
+
+## Request
+
+```
+DELETE /customer/paymentcards/{id_token}
+```
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `id_token` | `integer` | The card token ID to delete (from the `id_token` field in the card list) |
+
+No request body.
+
+## Response
+
+Returns the updated list of the customer's remaining saved cards.
+
+```json
+{
+  "data": [
+    {
+      "id_token": 98764,
+      "cc_masked": "555555xxxxxx4444",
+      "cc_type": "MASTERCARD",
+      "cc_expiry": "06/26",
+      "is_default": true
+    }
+  ]
+}
+```
+
+## Notes
+
+- If the deleted card was the default, the next card in the list becomes the new default automatically.
+- Deletion is permanent — the card cannot be re-listed after deletion.
+- If the card had active subscriptions, they are not automatically cancelled. Manage subscriptions separately.

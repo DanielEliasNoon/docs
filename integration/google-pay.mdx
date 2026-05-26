@@ -1,0 +1,80 @@
+---
+title: Google Pay Integration
+description: Accept Google Pay payments across MENA
+---
+
+# Google Pay Integration
+
+Google Pay payments use the `google_pay` payment method. Traffic is split between `NOON_PAY` and `ADYEN` based on a server-configured percentage per country and marketplace.
+
+## Flow overview
+
+```
+1. Resolve provider → POST /pg/config (payment_method_code: google_pay)
+2. Initialize Google Pay with the correct gateway config
+3. Receive Google Pay token from the device
+4. Complete payment → POST /paymentintent/complete (google_pay_token)
+```
+
+---
+
+## Step 1 — Resolve the payment provider
+
+```bash
+POST /pg/config
+```
+
+```json
+{
+  "customer_code": "cust_abc123",
+  "currency_code": "AED",
+  "business_id": "noon",
+  "payment_method_code": "google_pay"
+}
+```
+
+Response:
+```json
+{
+  "payment_provider_code": "ADYEN"
+}
+```
+
+---
+
+## Step 2 — Configure Google Pay
+
+Use the resolved `payment_provider_code` to determine the Google Pay gateway configuration:
+
+| Provider | Gateway | Gateway Merchant ID |
+|----------|---------|---------------------|
+| `NOON_PAY` | `noonpayments` | Contact payments squad |
+| `ADYEN` | `adyen` | Contact payments squad |
+
+Use the `google_pay_allowed_networks` returned from `/checkout/config` to set the supported card networks.
+
+---
+
+## Step 3 — Complete the payment
+
+```bash
+POST /paymentintent/complete
+```
+
+```json
+{
+  "client_secret": "cs_live_...",
+  "payment_method_code": "google_pay",
+  "payment_provider_code": "ADYEN",
+  "google_pay_token": "<google-pay-payment-token-string>"
+}
+```
+
+`st-payment-api` handles decryption and routing to the correct processor.
+
+---
+
+## Notes
+
+- Google Pay is not available in all countries. Confirm with the payments squad which countries are enabled.
+- The `google_pay_allowed_networks` from `/checkout/config` controls which card networks are presented to the user.

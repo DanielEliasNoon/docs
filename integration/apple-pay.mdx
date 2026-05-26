@@ -1,0 +1,93 @@
+---
+title: Apple Pay Integration
+description: Accept Apple Pay payments across MENA
+---
+
+# Apple Pay Integration
+
+Apple Pay payments use the `apple_pay` payment method. The payment provider selection has a special rule: **UAE transactions always use `NOON_PAY`** because certificate decryption for the Apple Pay token must happen on the NoonPay side. Other countries may use `NOON_PAY` or `ADYEN` based on routing config.
+
+## Flow overview
+
+```
+1. Resolve provider → POST /pg/config (payment_method_code: apple_pay)
+2. Present Apple Pay sheet using the correct merchant certificate
+3. Receive Apple Pay token from device
+4. Complete payment → POST /paymentintent/complete (apple_pay_token)
+```
+
+---
+
+## Step 1 — Resolve the payment provider
+
+```bash
+POST /pg/config
+```
+
+```json
+{
+  "customer_code": "cust_abc123",
+  "currency_code": "AED",
+  "business_id": "noon",
+  "payment_method_code": "apple_pay"
+}
+```
+
+Response:
+```json
+{
+  "payment_provider_code": "NOON_PAY"
+}
+```
+
+Use `payment_provider_code` to determine which Apple Pay merchant certificate to present to the device.
+
+---
+
+## Step 2 — Present Apple Pay
+
+Use the standard Apple Pay JS / native SDK to present the payment sheet. Configure:
+- **Merchant ID**: use the certificate corresponding to the resolved `payment_provider_code`
+- **Supported networks**: include VISA, MASTERCARD, and any others enabled for the country
+- **Country code**: pass the checkout country code
+
+The device returns an encrypted Apple Pay payment token.
+
+---
+
+## Step 3 — Complete the payment
+
+Pass the encrypted Apple Pay token as `apple_pay_token`:
+
+```bash
+POST /paymentintent/complete
+```
+
+```json
+{
+  "client_secret": "cs_live_...",
+  "payment_method_code": "apple_pay",
+  "payment_provider_code": "NOON_PAY",
+  "apple_pay_token": "<encrypted-apple-pay-token-json>"
+}
+```
+
+`st-payment-api` decrypts the token server-side and routes to the appropriate provider.
+
+<Note>
+The `apple_pay_token` field accepts the raw JSON string from the Apple Pay authorization result (`PKPaymentToken.paymentData`). Do not base64-encode or transform it.
+</Note>
+
+---
+
+## UAE-specific behavior
+
+For `country_code: AE` and `currency_code: AED`, the routing always returns `NOON_PAY` from `/pg/config` when `from_config: true`. This ensures the client uses NoonPay's Apple Pay certificate, which is the only one that can be used to decrypt the token on our infrastructure.
+
+After decryption, the service may re-route the actual charge to `ADYEN` based on the card's issuing country — but this is transparent to the frontend.
+
+---
+
+## Supported countries
+
+Apple Pay is available in all five supported countries: AE, SA, EG, KW, BH. Country-specific certificate and merchant configurations are managed by the payments team.

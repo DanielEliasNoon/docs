@@ -1,0 +1,43 @@
+---
+title: Authentication
+description: How to authenticate requests to the payment API
+---
+
+# Authentication
+
+The payment API uses two authentication contexts depending on the caller.
+
+## Private API (service-to-service)
+
+Internal services authenticate using a **service identity token** passed in the `Authorization` header. This grants access to the private API surface (`/paymentintent/create`, `/checkout/config`, `/pg/config`, etc.).
+
+```bash
+Authorization: Bearer <service-token>
+```
+
+The service token is issued per marketplace and environment (staging / production). Contact the payments squad to obtain credentials for your service.
+
+## Public API (customer-facing)
+
+Frontend clients authenticate on behalf of a customer using a **customer session token**. Endpoints decorated with `@is_customer()` require this token.
+
+```bash
+Authorization: Bearer <customer-token>
+```
+
+The customer token is issued by the identity/auth service after the customer logs in. `st-payment-api` validates it internally — you do not need to decode it yourself.
+
+<Note>
+All public API endpoints require a valid customer token. Requests without a valid token receive `401 Unauthorized`.
+</Note>
+
+## Environment URLs
+
+| Environment | Base URL |
+|-------------|----------|
+| Staging | `https://payment-api.staging.noon.com` |
+| Production | `https://payment-api.noon.com` |
+
+<Info>
+The exact base URLs are managed by the platform team. Confirm with the DevOps / infrastructure team for the current internal routing.
+</Info>

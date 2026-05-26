@@ -1,0 +1,116 @@
+---
+title: "POST /pg/config"
+description: "Resolve which payment gateway to use before initiating a payment"
+---
+
+# POST /pg/config
+
+**Private API** — service-to-service only.
+
+Resolves which Payment Gateway (PG) a client should use before initiating a payment. Must be called fresh before every payment — **never cache the response**.
+
+## Request
+
+```
+POST /pg/config
+```
+
+```json
+{
+  "customer_code": "cust_abc123",
+  "currency_code": "AED",
+  "business_id": "noon",
+  "card_code": 98765,
+  "payment_method_code": "cc_noonpay",
+  "payment_provider_code": null
+}
+```
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `customer_code` | `string` | Yes | Unique customer identifier (max 36 chars) |
+| `currency_code` | `string` | Yes | ISO 4217: `AED`, `SAR`, `EGP`, `KWD`, `BHD` |
+| `business_id` | `string` | Yes | Marketplace code. Must match `x-mp` header. |
+| `card_code` | `integer` | No | Saved card token ID. Provide for credit card routing. |
+| `payment_method_code` | `string` | No | Payment method. Default: `apple_pay`. Values: `cc_noonpay`, `apple_pay`, `google_pay` |
+| `payment_provider_code` | `string` | No | Bypass routing and force a specific provider (admin/debug use only) |
+
+## Routing logic
+
+The provider is resolved in this priority order:
+
+1. **`payment_provider_code` provided** → use it directly (bypass all routing)
+2. **`card_code` provided** → credit card routing via weighted table (country + marketplace)
+3. **`payment_method_code: "apple_pay"`** → UAE always returns `NOON_PAY`; other countries follow config
+4. **`payment_method_code: "google_pay"`** → traffic-split between `NOON_PAY` and `ADYEN` per country percentage
+
+Customer whitelist overrides apply before all of the above — specific customers may be pinned to a provider server-side.
+
+## Response
+
+```json
+{
+  "payment_provider_code": "NOON_PAY",
+  "subscription_id": "sub_abc123",
+  "card": {
+    "id_token": 98765,
+    "cc_masked": "411111xxxxxx1111",
+    "cc_type": "VISA",
+    "cc_expiry": "12/27",
+    "is_default": true
+  }
+}
+```
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `payment_provider_code` | `string` | The provider to use: `NOON_PAY`, `ADYEN`, etc. Note: `NOON_PAY_SA` is normalized to `NOON_PAY`. |
+| `subscription_id` | `string\|null` | Active recurring subscription tied to this card, if `card_code` was provided |
+| `card` | `object\|null` | Full card details when `card_code` was provided — use to populate payment UI without a separate card fetch |
+
+## Important
+
+<Warning>
+Never cache this response across sessions. Routing weights are updated server-side at any time without a client release. Always fetch fresh immediately before starting a new payment.
+</Warning>
+
+## Examples
+
+### Credit card routing
+
+```json
+{
+  "customer_code": "cust_abc123",
+  "currency_code": "AED",
+  "business_id": "noon",
+  "card_code": 98765
+}
+```
+
+→ Routes based on the configured CC weight table for `noon` in `AE`.
+
+### Apple Pay (UAE)
+
+```json
+{
+  "customer_code": "cust_abc123",
+  "currency_code": "AED",
+  "business_id": "noon",
+  "payment_method_code": "apple_pay"
+}
+```
+
+→ Always returns `NOON_PAY` for UAE.
+
+### Google Pay
+
+```json
+{
+  "customer_code": "cust_abc123",
+  "currency_code": "SAR",
+  "business_id": "noon",
+  "payment_method_code": "google_pay"
+}
+```
+
+→ Returns `NOON_PAY` or `ADYEN` based on configured traffic split for `SA`.

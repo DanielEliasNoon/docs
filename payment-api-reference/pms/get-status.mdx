@@ -1,0 +1,84 @@
+---
+title: "POST /transaction/status"
+description: "Get full transaction status from the PMS layer"
+---
+
+# Transaction Status (PMS)
+
+**Private API** — service-to-service only.
+
+The Payment Management Service (PMS) provides a comprehensive view of a transaction's financial state, including all partial captures, refunds, and reversals. Use this when you need the authoritative financial breakdown of a transaction.
+
+## Request
+
+```
+POST /pms/transaction/status
+```
+
+```json
+{
+  "id_mp": 1,
+  "ref_type": "ORDER",
+  "external_ref": "noon-order-123456"
+}
+```
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `id_mp` | `integer` | Yes | Marketplace ID |
+| `ref_type` | `string` | Yes | Reference type |
+| `external_ref` | `string` | Yes | Your order reference |
+
+## Response
+
+```json
+{
+  "status": "AUTHORIZED",
+  "payment_status": "payment_confirmed",
+  "payment_method_code": "cc_noonpay",
+  "payment_provider_code": "NOON_PAY",
+  "authorized_amount": "199.00",
+  "captured_amount": "0.00",
+  "refunded_amount": "0.00",
+  "reversed_amount": "0.00",
+  "remaining_amount": "199.00",
+  "transaction_actions": [
+    {
+      "type": "AUTHORIZATION",
+      "status": "SUCCESS",
+      "amount": "199.00",
+      "created_at": "2026-05-26T10:00:00Z"
+    }
+  ]
+}
+```
+
+## Payment status mapping
+
+The `payment_status` field maps to the high-level status exposed to marketplaces:
+
+| `payment_status` | Meaning |
+|-----------------|---------|
+| `payment_pending` | Authorization in progress |
+| `payment_confirmed` | Authorized (hold placed) |
+| `payment_captured` | Captured (funds settled) |
+| `payment_refunded` | Fully refunded |
+| `payment_reversed` | Authorization reversed (before capture) |
+| `payment_cancelled` | Cancelled |
+| `payment_failed` | Failed |
+| `payment_rejected` | Rejected |
+| `payment_expired` | Expired |
+
+## Transaction actions
+
+Each financial operation on a transaction is recorded as a `TransactionAction`:
+
+| Action Type | Description |
+|-------------|-------------|
+| `AUTHORIZATION` | The initial authorization hold |
+| `CAPTURE` | Capture of authorized funds |
+| `REFUND` | Partial or full refund |
+| `REVERSE` | Reversal of an uncaptured authorization |
+| `CANCEL` | Cancellation |
+
+Each action has a `status`: `PENDING`, `SUCCESS`, or `FAILED`.

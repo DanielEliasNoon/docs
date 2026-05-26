@@ -1,92 +1,13 @@
 {
   "$schema": "https://mintlify.com/docs.json",
   "theme": "mint",
-  "name": "Mintlify Starter Kit",
+  "name": "Noon Payment API",
   "colors": {
-    "primary": "#16A34A",
-    "light": "#07C983",
-    "dark": "#15803D"
+    "primary": "#F7B731",
+    "light": "#FDD063",
+    "dark": "#D49B00"
   },
   "favicon": "/favicon.svg",
-  "navigation": {
-    "tabs": [
-      {
-        "tab": "Guides",
-        "groups": [
-          {
-            "group": "Getting started",
-            "pages": [
-              "index",
-              "quickstart",
-              "development"
-            ]
-          },
-          {
-            "group": "Customization",
-            "pages": [
-              "essentials/settings",
-              "essentials/navigation"
-            ]
-          },
-          {
-            "group": "Writing content",
-            "pages": [
-              "essentials/markdown",
-              "essentials/code",
-              "essentials/images",
-              "essentials/components",
-              "essentials/reusable-snippets"
-            ]
-          },
-          {
-            "group": "Agent ready",
-            "pages": [
-              "agent-ready/prompt",
-              "agent-ready/visibility",
-              "agent-ready/contextual",
-              "ai-tools/cursor",
-              "ai-tools/claude-code",
-              "ai-tools/windsurf"
-            ]
-          }
-        ]
-      },
-      {
-        "tab": "API reference",
-        "groups": [
-          {
-            "group": "API documentation",
-            "pages": [
-              "api-reference/introduction"
-            ]
-          },
-          {
-            "group": "Endpoint examples",
-            "pages": [
-              "api-reference/endpoint/get",
-              "api-reference/endpoint/create",
-              "api-reference/endpoint/delete",
-              "api-reference/endpoint/webhook"
-            ]
-          }
-        ]
-      }
-    ],
-    "global": {
-      "anchors": [
-        {
-          "anchor": "Documentation",
-          "href": "https://mintlify.com/docs",
-          "icon": "book-open-cover"
-        },
-        {
-          "anchor": "Blog",
-          "href": "https://mintlify.com/blog",
-          "icon": "newspaper"
-        }
-      ]
-    }
-  },
   "logo": {
     "light": "/logo/light.svg",
     "dark": "/logo/dark.svg"
@@ -95,32 +16,121 @@
     "links": [
       {
         "label": "Support",
-        "href": "mailto:hi@mintlify.com"
+        "href": "mailto:payments-squad@noon.com"
+      }
+    ]
+  },
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Guides",
+        "groups": [
+          {
+            "group": "Getting Started",
+            "pages": [
+              "introduction",
+              "concepts",
+              "authentication",
+              "request-headers",
+              "errors"
+            ]
+          },
+          {
+            "group": "Integration Guide",
+            "pages": [
+              "integration/overview",
+              "integration/card-payment",
+              "integration/apple-pay",
+              "integration/google-pay",
+              "integration/bnpl",
+              "integration/subscriptions"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Checkout & Config",
+            "pages": [
+              "payment-api-reference/checkout/get-payment-config",
+              "payment-api-reference/checkout/get-checkout-config",
+              "payment-api-reference/checkout/get-pg-config",
+              "payment-api-reference/checkout/get-emi-plans"
+            ]
+          },
+          {
+            "group": "Payment Intent",
+            "pages": [
+              "payment-api-reference/intent/create",
+              "payment-api-reference/intent/complete",
+              "payment-api-reference/intent/status"
+            ]
+          },
+          {
+            "group": "Card Tokens",
+            "pages": [
+              "payment-api-reference/cards/init",
+              "payment-api-reference/cards/create",
+              "payment-api-reference/cards/list",
+              "payment-api-reference/cards/delete",
+              "payment-api-reference/cards/set-default",
+              "payment-api-reference/cards/update-nickname"
+            ]
+          },
+          {
+            "group": "Subscriptions",
+            "pages": [
+              "payment-api-reference/subscriptions/create",
+              "payment-api-reference/subscriptions/status"
+            ]
+          },
+          {
+            "group": "Payment Management",
+            "pages": [
+              "payment-api-reference/pms/get-status",
+              "payment-api-reference/pms/refund"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Reference",
+        "groups": [
+          {
+            "group": "Reference",
+            "pages": [
+              "reference/payment-methods",
+              "reference/payment-providers",
+              "reference/transaction-statuses",
+              "reference/marketplaces",
+              "reference/countries-currencies"
+            ]
+          }
+        ]
       }
     ],
-    "primary": {
-      "type": "button",
-      "label": "Dashboard",
-      "href": "https://dashboard.mintlify.com"
+    "global": {
+      "anchors": [
+        {
+          "anchor": "GitHub",
+          "href": "https://github.com/fastfishio/st-payment-api",
+          "icon": "github"
+        }
+      ]
     }
   },
   "contextual": {
     "options": [
-     "copy",
-     "view",
-     "chatgpt",
-     "claude",
-     "perplexity",
-     "mcp",
-     "cursor",
-     "vscode"
-   ]
+      "copy",
+      "view",
+      "claude"
+    ]
   },
   "footer": {
     "socials": {
-      "x": "https://x.com/mintlify",
-      "github": "https://github.com/mintlify",
-      "linkedin": "https://linkedin.com/company/mintlify"
+      "website": "https://noon.com"
     }
   }
 }

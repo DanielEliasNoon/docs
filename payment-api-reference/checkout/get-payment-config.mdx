@@ -1,0 +1,65 @@
+---
+title: "GET /checkout/config"
+description: "Fetch customer payment config: wallet balance, available payment methods, and CVV encryption key"
+---
+
+# GET /checkout/config
+
+**Public API** — requires customer auth token.
+
+Returns the configuration the frontend needs to render the payment UI for the authenticated customer. This is a lightweight call; for full card lists and EMI plans use `POST /checkout/config` (private).
+
+## Request
+
+```
+GET /checkout/config
+```
+
+No request body. All context (customer, country, marketplace) is inferred from the auth token and request headers.
+
+Optional query parameter:
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `true_balance` | `boolean` | If `true`, returns the real-time wallet balance bypassing cache. Default: `false`. |
+
+## Response
+
+```json
+{
+  "noon_credits_balance": "45.50",
+  "noonCreditsBalance": "45.50",
+  "is_device_verified": true,
+  "available_payment_methods": ["cc_noonpay", "apple_pay", "google_pay", "adcb_touchpoints"],
+  "availablePaymentMethods": ["cc_noonpay", "apple_pay", "google_pay", "adcb_touchpoints"],
+  "new_algorithm": true,
+  "cvv_encryption": {
+    "public_key": "-----BEGIN PUBLIC KEY-----\n...\n-----END PUBLIC KEY-----",
+    "public_key_name": "key-2024-01"
+  },
+  "google_pay_allowed_networks": ["VISA", "MASTERCARD"],
+  "min_touchpoints_amount": 20,
+  "max_touchpoints_amount": 2000
+}
+```
+
+## Response fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `noon_credits_balance` | `Decimal` | Customer's spendable wallet credits in the country's currency |
+| `is_device_verified` | `boolean` | Whether the customer's device is verified (required for spending credits above threshold) |
+| `available_payment_methods` | `string[]` | List of payment methods available in this country. Bahrain adds `benefit`; UAE adds `adcb_touchpoints` |
+| `new_algorithm` | `boolean` | Whether this customer is enrolled in the new card tokenization flow |
+| `cvv_encryption` | `object` | RSA public key for encrypting CVV client-side before card operations |
+| `cvv_encryption.public_key` | `string` | PEM-formatted RSA public key |
+| `cvv_encryption.public_key_name` | `string` | Key identifier — include when sending encrypted CVV back |
+| `google_pay_allowed_networks` | `string[]` | Card networks to request in the Google Pay sheet |
+| `min_touchpoints_amount` | `integer` | Minimum order amount (in AED) to redeem ADCB Touchpoints |
+| `max_touchpoints_amount` | `integer` | Maximum order amount (in AED) to redeem ADCB Touchpoints |
+
+## Notes
+
+- `availablePaymentMethods` is the same as `available_payment_methods` — the camelCase version exists for backward compatibility.
+- The `cvv_encryption` public key rotates. Always fetch fresh at the start of a checkout session; do not cache across sessions.
+- `is_device_verified` governs whether the customer can spend wallet credits above the unverified threshold.

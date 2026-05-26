@@ -1,0 +1,108 @@
+---
+title: "POST /paymentintent/status"
+description: "Poll the current status of a payment"
+---
+
+# POST /paymentintent/status
+
+**Public API** — requires customer auth token.
+
+Returns the current status of a payment intent. Use this to poll for the final result after calling `/paymentintent/complete`, especially when the payment involves a 3DS redirect or a BNPL redirect flow.
+
+## Request
+
+```
+POST /paymentintent/status
+```
+
+```json
+{
+  "client_secret": "cs_live_abc123xyz"
+}
+```
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `client_secret` | `string` | Yes | The client secret returned from intent creation |
+
+## Response
+
+```json
+{
+  "status": "AUTHORIZED",
+  "payment_method_code": "cc_noonpay",
+  "payment_provider_code": "NOON_PAY",
+  "authorized_amount": "199.00",
+  "captured_amount": "0.00",
+  "refunded_amount": "0.00",
+  "remaining_amount": "199.00",
+  "reversed_amount": "0.00",
+  "redirect_url": null,
+  "error_code": null,
+  "error_message": null,
+  "error_hint": null,
+  "error_instructions": null
+}
+```
+
+## Response fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `status` | `string` | Current transaction status |
+| `payment_method_code` | `string` | Payment method used |
+| `payment_provider_code` | `string` | Payment provider that processed the transaction |
+| `authorized_amount` | `Decimal` | Total amount authorized |
+| `captured_amount` | `Decimal` | Amount captured so far |
+| `refunded_amount` | `Decimal` | Total refunded amount |
+| `remaining_amount` | `Decimal` | Amount still authorized but not yet captured |
+| `reversed_amount` | `Decimal` | Amount reversed |
+| `redirect_url` | `string\|null` | Redirect URL (if still in redirect state) |
+| `error_code` | `string\|null` | Provider error code |
+| `error_message` | `string\|null` | Human-readable error from the provider |
+| `error_hint` | `string\|null` | Actionable hint for the customer |
+| `error_instructions` | `string\|null` | Detailed instructions for the customer |
+
+## Terminal statuses
+
+Stop polling when you receive one of these:
+
+| Status | Outcome |
+|--------|---------|
+| `AUTHORIZED` | Payment authorized — waiting for capture |
+| `CAPTURED` | Payment captured (auto-captured) |
+| `FAILED` | Payment failed |
+| `DECLINED` | Card declined by issuing bank |
+| `CANCELLED` | Payment cancelled |
+| `REJECTED` | Rejected by fraud engine or provider |
+| `EXPIRED` | Session expired |
+
+## Non-terminal statuses (keep polling)
+
+| Status | Meaning |
+|--------|---------|
+| `PENDING` | Processing |
+| `INITIATED` | Sent to payment provider |
+| `AUTHENTICATION_IN_PROGRESS` | 3DS in progress |
+| `3DS_ENROLL_INITIATED` | 3DS enrollment started |
+| `REDIRECT_COMPLETE` | Redirect returned, awaiting final result |
+| `PAYMENT_READY_TO_REDIRECT` | BNPL redirect not yet initiated |
+
+## Polling strategy
+
+```javascript
+async function pollStatus(clientSecret, maxAttempts = 20) {
+  let delay = 1000; // start at 1 second
+  for (let i = 0; i < maxAttempts; i++) {
+    const status = await getPaymentStatus(clientSecret);
+    if (isTerminal(status)) return status;
+    await sleep(Math.min(delay, 10000));
+    delay *= 1.5; // exponential backoff, cap at 10s
+  }
+  throw new Error('Payment status timeout');
+}
+```
+
+## Private status endpoint
+
+An equivalent `POST /paymentintent/status` endpoint is also available on the private API surface for backend polling. It accepts the same request but additionally allows lookup by `id_mp` + `ref_type` + `external_ref` instead of `client_secret`.

@@ -1,0 +1,42 @@
+---
+title: Payment Providers
+description: Underlying payment processors and when they are used
+---
+
+# Payment Providers
+
+These are the underlying payment processors. The `payment_provider_code` is resolved by `/pg/config` — you should not hard-code a provider.
+
+| Code | Provider | Type | Notes |
+|------|----------|------|-------|
+| `NOON_PAY` | NoonPay Global | Card processor | Primary provider for most markets and methods |
+| `NOON_PAY_SA` | NoonPay Saudi Arabia | Card processor | Saudi-specific routing; normalized to `NOON_PAY` in responses |
+| `ADYEN` | Adyen | Card processor | Used for certain card and Google Pay traffic splits |
+| `TABBY` | Tabby | BNPL | Pay-in-4 and pay-later for AE and SA |
+| `TAMARA` | Tamara | BNPL | Pay-in-3/4 for AE and SA |
+| `VALU` | valU | BNPL | Egyptian bank installment product |
+| `SOUHOOLA` | Souhoola | BNPL | Egyptian BNPL |
+| `HALAN` | Halan | BNPL | Egyptian fintech BNPL |
+| `ADCB` | ADCB | Loyalty/wallet | Abu Dhabi Commercial Bank Touchpoints |
+| `MASHREQ` | Mashreq | Card processor | Mashreq bank-specific integrations |
+| `BOKU` | Boku | Carrier billing | Mobile carrier direct charge |
+| `SNOOZ` | Snooz | Wallet | Snooz wallet |
+| `CHECKOUT` | Checkout.com | Card processor | Legacy/specific use cases |
+
+## Provider selection rules
+
+Providers are never chosen by the client. The routing logic in `POST /pg/config` determines the provider based on:
+
+1. Customer whitelist (server-pinned customers)
+2. Payment method
+3. Country and marketplace
+4. Server-configured traffic-split weights
+5. Provider health status (`IS_PAYMENT_PROVIDER_DOWN` config flag)
+
+## Provider failover
+
+If a provider is marked as down via server config, traffic is automatically rerouted to available providers. This is transparent to clients — the `/pg/config` response will not return a down provider.
+
+## NOON_PAY vs NOON_PAY_SA
+
+`NOON_PAY_SA` is a Saudi-specific configuration of NoonPay used during migration. In all public-facing responses, `NOON_PAY_SA` is normalized to `NOON_PAY`. The distinction is only relevant for internal routing and settlement.

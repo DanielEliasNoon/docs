@@ -1,0 +1,60 @@
+---
+title: "GET /customer/paymentcards"
+description: "List the customer's saved payment cards"
+---
+
+# GET /customer/paymentcards
+
+**Public API** — requires customer auth token.
+
+Returns the authenticated customer's saved cards.
+
+**Also available at:** `GET /cardtokens`
+
+## Request
+
+```
+GET /customer/paymentcards
+```
+
+No request body.
+
+## Response
+
+```json
+{
+  "data": [
+    {
+      "id_token": 98765,
+      "cc_masked": "411111xxxxxx1111",
+      "cc_type": "VISA",
+      "cc_expiry": "12/27",
+      "is_default": true,
+      "id_cobrand_card": null,
+      "misc": {
+        "nickname": "My Work Card",
+        "card_art_url": "https://cdn.noon.com/cards/visa-card-art.png",
+        "card_art_extension": "png",
+        "card_art_fallback_url": null
+      }
+    }
+  ]
+}
+```
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `id_token` | `integer` | Card identifier — use as `card_code` in other APIs |
+| `cc_masked` | `string` | Masked PAN: first 6 digits, Xs, last 4 digits |
+| `cc_type` | `string` | Card network: `VISA`, `MASTERCARD`, `MADA`, `AMEX`, `JCB`, `DISCOVER`, `DINERS_CLUB`, `MAESTRO`, `JAYWAN` |
+| `cc_expiry` | `string` | Expiry in `MM/YY` format |
+| `is_default` | `boolean` | Whether this is the customer's default card |
+| `id_cobrand_card` | `integer\|null` | Cobrand card ID (e.g., Mashreq, ENBD co-branded cards) |
+| `misc.nickname` | `string\|null` | Customer-set card nickname |
+| `misc.card_art_url` | `string\|null` | Card art image URL for the card UI |
+| `misc.card_art_extension` | `string\|null` | Image format: `png`, `svg`, `jpeg` |
+
+## Notes
+
+- Cards are returned in default-first order, then by creation date (newest first).
+- Blocked cards are excluded from the list.

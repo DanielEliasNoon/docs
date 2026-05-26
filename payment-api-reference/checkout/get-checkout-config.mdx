@@ -1,0 +1,100 @@
+---
+title: "POST /checkout/config"
+description: "Full checkout config: saved cards with EMI plans, wallet balance, and payment provider codes per method"
+---
+
+# POST /checkout/config
+
+**Private API** — service-to-service only.
+
+The full checkout config used by the cart/checkout backend to populate the payment UI server-side. Returns saved cards with EMI plans pre-enriched, wallet balance, and the resolved payment provider code for each method.
+
+## Request
+
+```
+POST /checkout/config
+```
+
+```json
+{
+  "customer_code": "cust_abc123",
+  "country_code": "AE",
+  "mp_code": "noon",
+  "visitor_id": "vis_xyz789",
+  "id_token_deleted": null
+}
+```
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `customer_code` | `string` | Yes | Unique customer identifier (max 36 chars) |
+| `country_code` | `string` | Yes | ISO country code: `AE`, `SA`, `EG`, `KW`, `BH` |
+| `mp_code` | `string` | Yes | Marketplace code. See [Marketplaces](/reference/marketplaces) |
+| `visitor_id` | `string` | No | Anonymous visitor ID for wallet device verification |
+| `id_token_deleted` | `integer` | No | Exclude this card token from the returned list (e.g., after deletion) |
+
+## Response
+
+```json
+{
+  "credits_balance": "45.50",
+  "is_device_verified": true,
+  "device_last_verified_at": "2026-05-01T12:00:00Z",
+  "card_tokens": [
+    {
+      "id_token": 98765,
+      "cc_masked": "411111xxxxxx1111",
+      "cc_type": "VISA",
+      "cc_expiry": "12/27",
+      "is_default": true,
+      "id_cobrand_card": null,
+      "subscription_id": "sub_abc123",
+      "emi_plans": [
+        {
+          "id_emi_plan": 42,
+          "bank_name": "ENBD",
+          "bank_identifier": "ENBD",
+          "tenure": 6,
+          "interest_percentage": "0.00",
+          "minimum_order": "500.00",
+          "is_disabled": false
+        }
+      ]
+    }
+  ],
+  "cc_payment_provider_code": "NOON_PAY",
+  "apple_pay_payment_provider_code": "NOON_PAY",
+  "google_pay_payment_provider_code": "ADYEN",
+  "google_pay_allowed_networks": ["VISA", "MASTERCARD"],
+  "MOKAFAA_EARN_AMOUNT_TO_POINTS_COEFFICIENT": "1.00"
+}
+```
+
+## Response fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `credits_balance` | `Decimal` | Customer's wallet credits balance |
+| `is_device_verified` | `boolean` | Device verification status |
+| `device_last_verified_at` | `datetime` | When the device was last verified (nullable) |
+| `card_tokens` | `array` | List of the customer's saved cards |
+| `card_tokens[].id_token` | `integer` | Card identifier (use as `card_code` in other APIs) |
+| `card_tokens[].cc_masked` | `string` | Masked PAN, e.g. `411111xxxxxx1111` |
+| `card_tokens[].cc_type` | `string` | Card network: `VISA`, `MASTERCARD`, `MADA`, `AMEX`, `JCB`, etc. |
+| `card_tokens[].cc_expiry` | `string` | Expiry as `MM/YY` |
+| `card_tokens[].is_default` | `boolean` | Whether this is the customer's default card |
+| `card_tokens[].subscription_id` | `string\|null` | Active MIT subscription tied to this card (if any) |
+| `card_tokens[].emi_plans` | `array` | EMI plans available for this card's BIN |
+| `card_tokens[].emi_plans[].is_disabled` | `boolean` | `true` if the customer has exhausted this plan's monthly quota |
+| `card_tokens[].emi_plans[].disabled_reason_code` | `string` | `emi_exhausted` when disabled |
+| `cc_payment_provider_code` | `string` | Resolved provider for credit card (`NOON_PAY` or `ADYEN`) |
+| `apple_pay_payment_provider_code` | `string` | Resolved provider for Apple Pay |
+| `google_pay_payment_provider_code` | `string` | Resolved provider for Google Pay |
+| `google_pay_allowed_networks` | `string[]` | Networks to request in the Google Pay sheet |
+| `MOKAFAA_EARN_AMOUNT_TO_POINTS_COEFFICIENT` | `Decimal` | Points earn rate for Mokafaa loyalty program |
+
+## Notes
+
+- Provider codes are pre-resolved for display purposes. For actual payment initiation, always call `POST /pg/config` fresh (the routing weights may differ by the time the customer submits).
+- EMI plans are filtered to the card's BIN — only plans the card is eligible for are returned.
+- Cards from `NOON_PAY_SA` appear as `NOON_PAY` — the SA distinction is normalized in the response.

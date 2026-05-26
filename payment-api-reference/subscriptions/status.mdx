@@ -1,0 +1,49 @@
+---
+title: "POST /subscription/status"
+description: "Get the current status of a subscription penny-drop"
+---
+
+# POST /subscription/status
+
+**Public API** — requires customer auth token.
+
+Returns the current status of a subscription creation attempt (penny-drop). Use this to poll after `POST /subscription/create` if the initial response status is non-terminal.
+
+## Request
+
+```
+POST /subscription/status
+```
+
+```json
+{
+  "client_secret": "cs_live_abc123xyz"
+}
+```
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `client_secret` | `string` | Yes | Client secret from the subscription creation response |
+
+## Response
+
+```json
+{
+  "status": "CAPTURED",
+  "payment_method_code": "cc_noonpay",
+  "payment_provider_code": "NOON_PAY",
+  "subscription_id": "sub_abc123xyz",
+  "authorized_amount": "1.00",
+  "captured_amount": "1.00"
+}
+```
+
+## Terminal statuses
+
+| Status | Meaning |
+|--------|---------|
+| `CAPTURED` | Subscription created successfully |
+| `FAILED` | Authorization failed |
+| `DECLINED` | Card declined |
+| `REJECTED` | Rejected by fraud engine |
+| `EXPIRED` | Session expired |

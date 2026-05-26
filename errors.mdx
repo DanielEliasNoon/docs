@@ -1,0 +1,62 @@
+---
+title: Errors
+description: Error response format and common error codes
+---
+
+# Errors
+
+The payment API returns standard HTTP status codes. Error responses include a JSON body with a `message` field and sometimes a `code` field.
+
+## Response format
+
+```json
+{
+  "message": "Invalid card token",
+  "code": 400
+}
+```
+
+For retryable errors, a `retryable: true` flag is included:
+
+```json
+{
+  "message": "Too many failed requests!",
+  "code": 429,
+  "retryable": true
+}
+```
+
+## HTTP status codes
+
+| Code | Meaning |
+|------|---------|
+| `200` | Success |
+| `400` | Bad request — validation error or business rule violation |
+| `401` | Unauthorized — missing or invalid auth token |
+| `404` | Resource not found |
+| `409` | Conflict — e.g., duplicate request |
+| `429` | Rate limited — too many failed attempts on the same order |
+| `500` | Internal server error |
+
+## Common error messages
+
+| Message | When it occurs |
+|---------|---------------|
+| `Invalid card token` | The `card_code` provided doesn't belong to the customer or is blocked |
+| `Invalid payment method` | Unrecognized `payment_method_code` value |
+| `Invalid payment provider` | Unrecognized `payment_provider_code` value |
+| `Missing intent` | Payment completion was attempted without a valid intent |
+| `Transaction not found` | The referenced transaction doesn't exist |
+| `Cant capture a {status} transaction` | Capture attempted on a transaction in a non-capturable state |
+| `Cant refund a {status} transaction` | Refund attempted on a transaction in a non-refundable state |
+| `Cant reverse a {status} transaction` | Reversal attempted on a completed transaction |
+| `Invalid OTP` | Incorrect OTP submitted for device verification |
+| `OTP creation limit exceeded` | Rate limit on OTP generation hit |
+| `You have reached your monthly EMI limit` | Customer has exhausted the bank's monthly EMI allowance |
+| `No available tenures` | No valU installment plans available for this customer |
+
+## Rate limiting
+
+To prevent runaway retries on a failing order, the API tracks failed payment attempts per order. After **5 failures within 5 minutes** on the same `{mp}:{external_ref}`, the order is locked for **5 seconds** before further attempts are allowed.
+
+These thresholds are server-configurable and may differ per environment.

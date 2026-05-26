@@ -1,0 +1,38 @@
+---
+title: Marketplaces
+description: Marketplace codes for the x-mp header and business_id field
+---
+
+# Marketplaces
+
+Use these codes in the `x-mp` request header and `business_id` / `mp_code` fields.
+
+| Code | Marketplace | Notes |
+|------|-------------|-------|
+| `noon` | Noon.com | Main marketplace |
+| `namshi` | Namshi | Fashion (legacy, use `namshi_v2`) |
+| `namshi_v2` | Namshi v2 | Current Namshi integration |
+| `sivvi` | Sivvi | Fashion (legacy, use `sivvi_v2`) |
+| `sivvi_v2` | Sivvi v2 | Current Sivvi integration |
+| `noonfood` | Noon Food | Food delivery |
+| `nooninstant` | Noon Instant | Quick commerce |
+| `noonnownow` | Noon NowNow | Hyperlocal delivery (internal routing alias) |
+| `nownow` | NowNow | Hyperlocal delivery (maps to `noonnownow`) |
+| `nownow_v2` | NowNow v2 | NowNow second generation |
+| `noon_one` | Noon One | VIP subscription / premium membership |
+| `snooz` | Snooz | On-demand services |
+| `dubaimall` | Dubai Mall | Dubai Mall partnership |
+| `ping` | Ping | Ping service |
+| `noon_business` | Noon Business | B2B marketplace |
+| `noonwash` | Noon Wash | Laundry service |
+| `noonxl` | Noon XL | Large item delivery |
+| `grocery` | Grocery | Grocery delivery |
+| `daily` | Daily | Daily deals |
+| `packaging` | Packaging | Internal packaging service |
+
+## Notes
+
+- `nownow` is internally aliased to `noonnownow` — both are accepted.
+- `sivvi` maps to `sivvi_v2` — both are accepted.
+- `nooninstant` uses **local currencies** (KWD for Kuwait, BHD for Bahrain, etc.) rather than the standard country-to-currency mapping.
+- Some marketplaces are restricted to specific countries. If your marketplace + country combination returns routing errors, contact the payments squad.

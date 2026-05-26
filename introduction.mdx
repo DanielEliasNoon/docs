@@ -1,0 +1,58 @@
+---
+title: Introduction
+description: Everything you need to integrate Noon's payment infrastructure
+---
+
+# Noon Payment API
+
+The **Noon Payment API** (`st-payment-api`) is the central payment infrastructure for all Noon Group marketplaces. It handles the full payment lifecycle — from routing and tokenization to authorization, capture, refund, and settlement — across multiple payment providers and methods in the MENA region.
+
+## What it does
+
+<CardGroup cols={2}>
+  <Card title="Multi-provider routing" icon="route">
+    Intelligently routes transactions across NOON_PAY, ADYEN, and alternative payment providers based on country, payment method, and configured weights.
+  </Card>
+  <Card title="Unified API surface" icon="plug">
+    One integration for credit cards, Apple Pay, Google Pay, and a full suite of BNPL providers (Tabby, Tamara, valU, Souhoola, Halan).
+  </Card>
+  <Card title="Card tokenization" icon="credit-card">
+    Securely stores and manages customer payment cards with multi-provider token support and EMI plan enrichment.
+  </Card>
+  <Card title="Subscription billing" icon="arrows-rotate">
+    Creates and manages recurring payment subscriptions (MIT — merchant-initiated transactions) tied to stored cards.
+  </Card>
+</CardGroup>
+
+## Supported region
+
+The API operates across **five countries** in the MENA region:
+
+| Country | Code | Currency |
+|---------|------|----------|
+| United Arab Emirates | `AE` | AED |
+| Saudi Arabia | `SA` | SAR |
+| Egypt | `EG` | EGP |
+| Kuwait | `KW` | KWD |
+| Bahrain | `BH` | BHD |
+
+## Two API surfaces
+
+There are two distinct API surfaces depending on who is calling:
+
+| Surface | Description | Authentication |
+|---------|-------------|----------------|
+| **Private API** | Internal service-to-service calls (e.g., from `mp-noon-api`). Creates intents, fetches provider configs, manages card tokens server-side. | Service token (internal) |
+| **Public API** | Customer-facing calls from frontend clients (web/iOS/Android). Completes payments, manages saved cards, fetches balances. | Customer auth token |
+
+## Quick start
+
+The standard payment flow has three steps:
+
+```
+1. POST /paymentintent/create          ← your backend creates the intent
+2. POST /pg/config                     ← resolve which provider to use
+3. POST /paymentintent/complete        ← customer completes payment (frontend)
+```
+
+See the [Integration Overview](/integration/overview) for a full walkthrough.

@@ -1,0 +1,66 @@
+---
+title: "POST /subscription/create"
+description: "Create a recurring payment subscription via penny-drop authorization"
+---
+
+# POST /subscription/create
+
+**Public API** — requires customer auth token.
+
+Creates a recurring payment subscription by performing a 1-unit penny-drop authorization. On success, returns a `subscription_id` that can be used for future merchant-initiated charges without requiring the customer to re-authenticate.
+
+## Request
+
+```
+POST /subscription/create
+```
+
+```json
+{
+  "payment_method_code": "cc_noonpay",
+  "payment_provider_code": "NOON_PAY",
+  "card_code": 98765,
+  "cvv": "<encrypted-cvv>"
+}
+```
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `payment_method_code` | `string` | Yes | `cc_noonpay`, `apple_pay`, or `google_pay` |
+| `payment_provider_code` | `string` | No | Provider resolved from `/pg/config`. If not provided, defaults to `NOON_PAY`. |
+| `card_code` | `integer` | No | Saved card token ID. Required for `cc_noonpay`. |
+| `cvv` | `string` | No | RSA-encrypted CVV. Required for credit card. |
+| `apple_pay_token` | `string` | No | Apple Pay token. Required for `apple_pay`. |
+| `google_pay_token` | `string` | No | Google Pay token. Required for `google_pay`. |
+
+## Response
+
+```json
+{
+  "status": "CAPTURED",
+  "payment_method_code": "cc_noonpay",
+  "payment_provider_code": "NOON_PAY",
+  "subscription_id": "sub_abc123xyz",
+  "authorized_amount": "1.00",
+  "captured_amount": "1.00"
+}
+```
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `status` | `string` | Final status of the penny drop. Must be `CAPTURED` for a successful subscription. |
+| `subscription_id` | `string` | The subscription identifier. Store this in your backend for future MIT charges. |
+
+## How the penny drop works
+
+1. A charge of **1 unit** of the customer's currency (e.g., 1 AED, 1 SAR) is authorized and captured.
+2. The payment provider registers the card for recurring charges (MIT agreement).
+3. The penny drop amount is **not refunded** — it is part of the subscription setup cost.
+4. The `subscription_id` is linked to the card and the marketplace + currency combination.
+
+## Notes
+
+- If the customer already has an active subscription for the same card + marketplace + currency, it is deactivated and a new one is created.
+- For **VIP (noon_one)** subscriptions, the marketplace is fixed to `noon_one` and the Adyen merchant account is `NoonOne_AE`. This is handled transparently.
+- Subscriptions are provider-specific — a card may have separate subscriptions for `NOON_PAY` and `ADYEN`.
+- `BOKU` (carrier billing) subscriptions are also supported via this flow but do not require a card.

@@ -1,0 +1,70 @@
+---
+title: Countries & Currencies
+description: Supported countries, currencies, and their mappings
+---
+
+# Countries & Currencies
+
+## Supported countries
+
+| Country | Code | Currency | Local Currency |
+|---------|------|----------|----------------|
+| United Arab Emirates | `AE` | `AED` | `AED` |
+| Saudi Arabia | `SA` | `SAR` | `SAR` |
+| Egypt | `EG` | `EGP` | `EGP` |
+| Kuwait | `KW` | `USD`* | `KWD` |
+| Bahrain | `BH` | `USD`* | `BHD` |
+| Oman | `OM` | `USD`* | `OMR` |
+| Qatar | `QA` | `USD`* | `QAR` |
+| Iraq | `IQ` | `USD`* | `IQD` |
+
+\* *Most marketplaces use USD for these countries. `nooninstant` uses the local currency.*
+
+## Currency codes
+
+| Code | Currency |
+|------|---------|
+| `AED` | UAE Dirham |
+| `SAR` | Saudi Riyal |
+| `EGP` | Egyptian Pound |
+| `KWD` | Kuwaiti Dinar |
+| `BHD` | Bahraini Dinar |
+| `OMR` | Omani Rial |
+| `QAR` | Qatari Riyal |
+| `IQD` | Iraqi Dinar |
+| `USD` | US Dollar |
+| `EUR` | Euro |
+
+## Currency precision
+
+| Currency | Decimal places |
+|----------|---------------|
+| AED | 2 |
+| SAR | 2 |
+| EGP | 2 |
+| USD | 2 |
+| EUR | 2 |
+| KWD | 3 |
+| BHD | 3 |
+| OMR | 3 |
+| QAR | 2 |
+| IQD | 0 |
+
+<Note>
+Always send amounts as decimal strings (e.g., `"199.00"`) rather than integers. The service stores amounts as `DECIMAL(10,3)` internally.
+</Note>
+
+## Payment methods by country
+
+| Method | AE | SA | EG | KW | BH |
+|--------|----|----|----|----|-----|
+| Credit Card | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Apple Pay | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Google Pay | ✓ | ✓ | — | — | — |
+| Tabby | ✓ | ✓ | — | — | — |
+| Tamara | ✓ | ✓ | — | — | — |
+| valU | — | — | ✓ | — | — |
+| Souhoola | — | — | ✓ | — | — |
+| Halan | — | — | ✓ | — | — |
+| ADCB Touchpoints | ✓ | — | — | — | — |
+| Benefit | — | — | — | — | ✓ |

@@ -1,0 +1,52 @@
+---
+title: Request Headers
+description: Required and optional HTTP headers for every request
+---
+
+# Request Headers
+
+All requests to the payment API must include these headers. They provide the routing context needed to serve the right marketplace, country, and customer.
+
+## Required headers
+
+| Header | Type | Description |
+|--------|------|-------------|
+| `Authorization` | `string` | Bearer token (service token for private API, customer token for public API) |
+| `x-mp` | `string` | Marketplace identifier. See [Marketplaces](/reference/marketplaces). |
+| `X-Country` | `string` | ISO 3166-1 alpha-2 country code: `AE`, `SA`, `EG`, `KW`, `BH` |
+| `X-Platform` | `string` | Client platform: `web`, `mweb`, `app`, `android`, `ios` |
+
+## Optional headers
+
+| Header | Type | Description |
+|--------|------|-------------|
+| `X-Language` | `string` | Language for error messages: `en` (default) or `ar` |
+| `X-Visitor-Id` | `string` | Anonymous visitor ID (used for wallet device verification) |
+| `X-Device-Id` | `string` | Device fingerprint identifier |
+| `X-IP` | `string` | Client IP address (used for fraud checks) |
+| `X-Build` | `string` | App build number (for debugging) |
+| `X-Accept-Header` | `string` | Browser Accept header value (passed through to 3DS) |
+| `X-User-Agent` | `string` | Client User-Agent string |
+
+## Example request
+
+```bash
+curl -X POST https://payment-api.noon.com/paymentintent/create \
+  -H "Authorization: Bearer <service-token>" \
+  -H "x-mp: noon" \
+  -H "X-Country: AE" \
+  -H "X-Platform: web" \
+  -H "Content-Type: application/json" \
+  -d '{...}'
+```
+
+## Marketplace and country consistency
+
+The `x-mp` and `X-Country` headers must be consistent. For example:
+- `x-mp: noonfood` with `X-Country: AE` is valid
+- `x-mp: noon` with `X-Country: SA` is valid
+- `x-mp: nooninstant` with `X-Country: EG` — check with the payments squad; not all marketplaces operate in all countries
+
+<Warning>
+Mismatched marketplace and country combinations will cause routing errors or incorrect currency resolution.
+</Warning>

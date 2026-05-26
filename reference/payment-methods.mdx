@@ -1,0 +1,51 @@
+---
+title: Payment Methods
+description: All supported payment methods and their codes
+---
+
+# Payment Methods
+
+Use these values for the `payment_method_code` field in API requests.
+
+| Code | Display Name | Countries | Notes |
+|------|-------------|-----------|-------|
+| `cc_noonpay` | Credit / Debit Card | All | Processed via NOON_PAY or ADYEN depending on routing |
+| `apple_pay` | Apple Pay | All | UAE always routes to NOON_PAY; certificate required |
+| `google_pay` | Google Pay | AE, SA | Traffic-split between NOON_PAY and ADYEN |
+| `tabby` | Tabby | AE, SA | BNPL — pay in 4 or pay later |
+| `tamara` | Tamara | AE, SA | BNPL — pay in 3/4 or pay later |
+| `valu` | valU | EG | Egyptian bank BNPL — installment loans |
+| `souhoola` | Souhoola | EG | Egyptian BNPL |
+| `halan` | Halan | EG | Egyptian BNPL |
+| `adcb_touchpoints` | ADCB Touchpoints | AE | Loyalty points redemption (ADCB bank customers only) |
+| `benefit` | Benefit | BH | Bahrain interbank network |
+| `boku` | Carrier Billing | Select | Mobile carrier billing (selected markets only) |
+| `snooz` | Snooz | AE | Snooz-specific payment wallet |
+| `payment_link` | Payment Link | All | Guest-friendly shareable payment link |
+
+## Card types supported for `cc_noonpay`
+
+| Network | Code |
+|---------|------|
+| Visa | `VISA` |
+| Mastercard | `MASTERCARD` |
+| American Express | `AMEX` |
+| Mada (Saudi national scheme) | `MADA` |
+| JCB | `JCB` |
+| Discover | `DISCOVER` |
+| Diners Club | `DINERS_CLUB` |
+| Maestro | `MAESTRO` |
+| Jaywan (UAE national scheme) | `JAYWAN` |
+
+## Co-branded cards
+
+Some cards qualify for special EMI or loyalty benefits when identified by their BIN:
+
+| Bank | BIN |
+|------|-----|
+| Mashreq | `442178` |
+| Mashreq Debit | `478747` |
+| Riyad | `454683` |
+| CIB | `44551400` |
+| ENBD | `465275` |
+| SAB | `45689103` |

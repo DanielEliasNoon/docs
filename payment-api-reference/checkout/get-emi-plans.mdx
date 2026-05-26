@@ -1,0 +1,92 @@
+---
+title: "GET /emiplans"
+description: "Fetch available EMI (installment) plans by country and bank"
+---
+
+# GET /emiplans
+
+**Public API** — requires customer auth token.
+
+Returns the complete list of EMI (Equal Monthly Installments) plans available in the customer's country, grouped by bank and sorted in the canonical display order.
+
+Also available as `GET /emi` for a raw list format.
+
+## Request
+
+```
+GET /emiplans
+```
+
+No request body. Country is inferred from the `X-Country` header.
+
+## Response
+
+```json
+{
+  "data": [
+    {
+      "bankName": "ENBD",
+      "bankLogo": "https://storage.googleapis.com/noon-cdn-res/rn/noon/bank_logos/ENBD.png",
+      "minimumOrder": "500.00",
+      "bankEmiPlans": [
+        {
+          "plan": "ENBD_3M",
+          "tenure": 3,
+          "interestPercentage": 0.0,
+          "minimumOrder": "500.00",
+          "bankProcessingFeeFlat": "0.00",
+          "bankProcessingFeePercentage": "0.00",
+          "merchantProcessingFee": "0.00",
+          "termsAndConditionsURL": "https://...",
+          "tags": null,
+          "description": "3 months interest-free"
+        },
+        {
+          "plan": "ENBD_6M",
+          "tenure": 6,
+          "interestPercentage": 0.0,
+          "minimumOrder": "500.00",
+          "bankProcessingFeeFlat": "0.00",
+          "bankProcessingFeePercentage": "0.00",
+          "merchantProcessingFee": "0.00",
+          "termsAndConditionsURL": "https://...",
+          "tags": null,
+          "description": "6 months interest-free"
+        }
+      ]
+    }
+  ]
+}
+```
+
+## Response fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `bankName` | `string` | Display name of the bank |
+| `bankLogo` | `string` | CDN URL for the bank logo PNG |
+| `minimumOrder` | `Decimal` | Minimum order value to use any of this bank's plans |
+| `bankEmiPlans[].plan` | `string` | Plan identifier (used as `plan_identifier` in checkout config) |
+| `bankEmiPlans[].tenure` | `integer` | Number of installments (months) |
+| `bankEmiPlans[].interestPercentage` | `float` | Annual interest rate. `0.0` = interest-free |
+| `bankEmiPlans[].minimumOrder` | `Decimal` | Per-plan minimum order value |
+| `bankEmiPlans[].bankProcessingFeeFlat` | `Decimal` | Flat fee charged by the bank |
+| `bankEmiPlans[].bankProcessingFeePercentage` | `Decimal` | Percentage fee charged by the bank |
+| `bankEmiPlans[].merchantProcessingFee` | `Decimal` | Fee absorbed by Noon (not charged to the customer) |
+| `bankEmiPlans[].termsAndConditionsURL` | `string` | Link to the bank's T&C for this plan |
+| `bankEmiPlans[].tags` | `string\|null` | Internal tagging; null for standard plans |
+| `bankEmiPlans[].description` | `string` | Human-readable plan description |
+
+## Bank display order
+
+Banks are returned in a canonical order per country:
+
+**UAE:** ENBD, ADCB, FAB, ADIB, Mashreq, Dubai Islamic Bank, HSBC, Rakbank  
+**Saudi Arabia:** Alrajhi, SNB, SABB, Riyad, Alinma, ANB, Albilad, Bankaljazira  
+**Egypt:** NBE, CIB, Banque Misr, HSBC, ENBD-EGY, AlexBank, Crédit Agricole
+
+## Notes
+
+- Plans with `tags` set are internal/promotional plans and are excluded from the public listing.
+- Use `id_emi_plan` (from the checkout config's card-enriched EMI plans) when creating a payment intent with EMI, not the `plan` string.
+- EMI availability is per-BIN: a plan appearing here doesn't mean every card is eligible. The checkout config filters plans to the customer's actual card BINs.

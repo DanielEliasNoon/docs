@@ -1,0 +1,87 @@
+---
+title: Transaction Statuses
+description: Complete lifecycle of a transaction from creation to settlement
+---
+
+# Transaction Statuses
+
+A transaction goes through multiple statuses from creation to final settlement.
+
+## Lifecycle diagram
+
+```
+CREATED
+   ↓
+PRE-INIT → PENDING → INITIATED
+                        ↓
+                   PAYMENT_INFO_ADDED
+                        ↓
+                   3DS_ENROLL_CHECKED (if 3DS required)
+                        ↓
+                   3DS_ENROLL_INITIATED
+                        ↓
+                   3DS_RESULT_VERIFIED
+                        ↓
+                   AUTHENTICATED ──────────────────────┐
+                        ↓                              │
+                   APPROVED                      (3DS failed)
+                        ↓                              ↓
+                   AUTHORIZED                      DECLINED
+                        ↓
+              ┌─────────┴──────────┐
+              ↓                    ↓
+          CAPTURED          PARTIALLY_CAPTURED
+              ↓                    ↓
+          REFUNDED          PARTIALLY_REFUNDED
+          REVERSED
+```
+
+## Status reference
+
+| Status | Code | Terminal | Description |
+|--------|------|----------|-------------|
+| Created | `CREATED` | No | Transaction record created in DB |
+| New | `NEW` | No | Initial state |
+| Pre-Init | `PRE-INIT` | No | Pre-initialization |
+| Pending | `PENDING` | No | Processing |
+| Initiated | `INITIATED` | No | Request sent to payment provider |
+| Payment Info Added | `PAYMENT_INFO_ADDED` | No | Card details sent to provider |
+| 3DS Enroll Checked | `3DS_ENROLL_CHECKED` | No | Provider confirmed 3DS enrollment |
+| 3DS Enroll Initiated | `3DS_ENROLL_INITIATED` | No | 3DS challenge started |
+| 3DS Result Verified | `3DS_RESULT_VERIFIED` | No | 3DS result received |
+| Authentication in Progress | `AUTHENTICATION_IN_PROGRESS` | No | 3DS in progress |
+| Redirect Complete | `REDIRECT_COMPLETE` | No | Customer returned from redirect |
+| Authenticated | `AUTHENTICATED` | No | 3DS passed |
+| Approved | `APPROVED` | No | Pre-authorization approval |
+| **Authorized** | `AUTHORIZED` | **Yes** | Authorization hold placed on card |
+| **Captured** | `CAPTURED` | **Yes** | Funds captured (settlement initiated) |
+| **Partially Captured** | `PARTIALLY_CAPTURED` | **Yes** | Partial amount captured |
+| **Refunded** | `REFUNDED` | **Yes** | Fully refunded |
+| **Partially Refunded** | `PARTIALLY_REFUNDED` | **Yes** | Partially refunded |
+| **Reversed** | `REVERSED` | **Yes** | Authorization reversed before capture |
+| Marked for Review | `MARKED_FOR_REVIEW` | No | Flagged by fraud engine for manual review |
+| **Declined** | `DECLINED` | **Yes** | Card declined by issuing bank |
+| **Failed** | `FAILED` | **Yes** | Technical failure |
+| **Rejected** | `REJECTED` | **Yes** | Rejected by fraud engine |
+| **Cancelled** | `CANCELLED` | **Yes** | Cancelled by customer or system |
+| **Expired** | `EXPIRED` | **Yes** | Session or authorization expired |
+| Closed | `CLOSED` | Yes | Closed without payment |
+| Locked | `LOCKED` | Yes | Locked due to too many OTP failures |
+| Tokenized | `TOKENIZED` | Yes | Card tokenization only (no payment attempted) |
+
+## High-level payment statuses
+
+The PMS exposes a simplified status for marketplace consumption:
+
+| `payment_status` | Underlying transaction statuses |
+|-----------------|----------------------------------|
+| `payment_pending` | CREATED, PENDING, INITIATED, etc. |
+| `payment_confirmed` | AUTHORIZED |
+| `payment_captured` | CAPTURED, PARTIALLY_CAPTURED |
+| `payment_refunded` | REFUNDED, PARTIALLY_REFUNDED |
+| `payment_reversed` | REVERSED |
+| `payment_cancelled` | CANCELLED |
+| `payment_failed` | FAILED, DECLINED, CLOSED |
+| `payment_rejected` | REJECTED |
+| `payment_expired` | EXPIRED |
+| `payment_locked` | LOCKED |

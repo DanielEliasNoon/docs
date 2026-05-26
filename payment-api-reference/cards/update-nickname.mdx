@@ -1,0 +1,54 @@
+---
+title: "POST /customer/paymentcards/nickname"
+description: "Set or update a card's display nickname"
+---
+
+# POST /customer/paymentcards/nickname
+
+**Public API** — requires customer auth token.
+
+Sets or updates the display nickname for one of the customer's saved cards. Returns the updated card list.
+
+## Request
+
+```
+POST /customer/paymentcards/nickname
+```
+
+```json
+{
+  "id_token": 98765,
+  "nickname": "My Work Card"
+}
+```
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `id_token` | `integer` | Yes | The card token ID to update |
+| `nickname` | `string` | Yes | New nickname. English letters, spaces, and `' \` ~ . -` only. Max 26 characters. Same validation as cardholder name. |
+
+## Response
+
+Returns the updated list of the customer's saved cards.
+
+```json
+{
+  "data": [
+    {
+      "id_token": 98765,
+      "cc_masked": "411111xxxxxx1111",
+      "cc_type": "VISA",
+      "cc_expiry": "12/27",
+      "is_default": true,
+      "misc": {
+        "nickname": "My Work Card"
+      }
+    }
+  ]
+}
+```
+
+## Notes
+
+- To clear a nickname, send an empty string or null.
+- Nickname validation uses the same rules as cardholder name: English characters only, max 26 characters.

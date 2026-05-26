@@ -1,0 +1,167 @@
+---
+title: Integration Overview
+description: The standard payment flow from intent to completion
+---
+
+# Integration Overview
+
+Every payment on the Noon platform follows the same high-level flow. The steps are split between your **backend** (private API) and the **customer's frontend** (public API).
+
+## Standard payment flow
+
+```
+Backend (your service)                    Frontend (customer)
+─────────────────────                    ──────────────────
+1. POST /paymentintent/create
+   → returns client_secret
+                                          2. GET /checkout/config  (optional)
+                                             → cards, wallet balance, EMI plans
+                                          
+                                          3. POST /pg/config
+                                             → resolves which PG to use
+                                          
+                                          4. POST /paymentintent/complete
+                                             → initiates authorization
+                                          
+                                          5. Poll POST /paymentintent/status
+                                             → monitor until terminal state
+                                          
+6. Receive PubSub notification
+   → confirm final state server-side
+```
+
+---
+
+## Step 1 — Create the payment intent (backend)
+
+Your backend creates an intent when the customer initiates checkout. This is a private API call.
+
+```bash
+POST /paymentintent/create
+```
+
+```json
+{
+  "id_mp": 1,
+  "ref_type": "ORDER",
+  "external_ref": "noon-order-123456",
+  "customer_code": "cust_abc123",
+  "amount": "199.00",
+  "currency_code": "AED",
+  "extras": {
+    "country_code": "AE",
+    "payment_category": "secure3dsCvv",
+    "adyen_merchant_account": "NoonAE",
+    "should_auto_capture": false
+  }
+}
+```
+
+Returns a `client_secret` — pass this to the frontend. The frontend uses it to complete the payment; your backend does not use it further.
+
+---
+
+## Step 2 — Fetch checkout config (frontend, optional)
+
+If you're rendering a saved-cards UI or need the wallet balance, fetch the checkout config. This returns the customer's saved cards (with EMI plans pre-enriched), wallet balance, and the recommended payment provider codes for each method.
+
+```bash
+POST /checkout/config
+```
+
+See [GET Checkout Config](/api-reference/checkout/get-checkout-config) for the full reference.
+
+---
+
+## Step 3 — Resolve the payment provider (frontend)
+
+Before initiating payment, resolve which provider to use. This is always required — never hard-code a provider.
+
+```bash
+POST /pg/config
+```
+
+```json
+{
+  "customer_code": "cust_abc123",
+  "currency_code": "AED",
+  "business_id": "noon",
+  "card_code": 12345,
+  "payment_method_code": "cc_noonpay"
+}
+```
+
+The response tells you which `payment_provider_code` (e.g., `NOON_PAY` or `ADYEN`) the frontend should target. Use this when constructing the payment UI (e.g., which Apple Pay certificate to present).
+
+---
+
+## Step 4 — Complete the payment intent (frontend)
+
+With the `client_secret` and the resolved provider, the customer submits their payment.
+
+```bash
+POST /paymentintent/complete
+```
+
+```json
+{
+  "client_secret": "cs_live_...",
+  "payment_method_code": "cc_noonpay",
+  "payment_provider_code": "NOON_PAY",
+  "card_code": 12345,
+  "cvv": "<encrypted-cvv>"
+}
+```
+
+For Apple Pay and Google Pay, pass the wallet token instead of `card_code`.
+
+The response contains the transaction status. If the status is `REDIRECT_COMPLETE` or another 3DS redirect state, display the `redirect_url` to the customer.
+
+---
+
+## Step 5 — Poll for status (frontend)
+
+After completion (especially after a 3DS redirect), poll for the final status:
+
+```bash
+POST /paymentintent/status
+```
+
+```json
+{
+  "client_secret": "cs_live_..."
+}
+```
+
+Poll until the status is one of the **terminal states**: `AUTHORIZED`, `CAPTURED`, `FAILED`, `DECLINED`, `CANCELLED`, `REJECTED`, `EXPIRED`.
+
+<Tip>
+Use exponential backoff when polling — start at 1 second, cap at 10 seconds. Most authorizations complete within 3–5 seconds.
+</Tip>
+
+---
+
+## Step 6 — Confirm via PubSub (backend)
+
+`st-payment-api` publishes a PubSub event when a transaction status changes. Your backend service subscribes to the relevant topic and updates your order state based on the payment status.
+
+Topics are per-marketplace and per-ref-type. Confirm the exact topic names with the payments squad.
+
+---
+
+## Auto-capture vs manual capture
+
+By default, payments are **authorized but not captured**. Your backend must explicitly trigger a capture via the PMS API.
+
+Set `should_auto_capture: true` in the intent `extras` to capture automatically at authorization time. This is required for some ref types (e.g., `NOWNOW_ORDER`, `FOOD_ORDER`).
+
+---
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Credit Card Integration" href="/integration/card-payment" icon="credit-card" />
+  <Card title="Apple Pay Integration" href="/integration/apple-pay" icon="apple" />
+  <Card title="Google Pay Integration" href="/integration/google-pay" icon="google" />
+  <Card title="BNPL Integration" href="/integration/bnpl" icon="clock" />
+</CardGroup>

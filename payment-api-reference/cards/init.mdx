@@ -1,0 +1,58 @@
+---
+title: "GET /customer/tokens/init"
+description: "Fetch the RSA public key for encrypting card data"
+---
+
+# GET /customer/tokens/init
+
+**Public API** — requires customer auth token.
+
+Fetches the RSA public key used to encrypt card number and CVV on the client before sending to the API. Must be called at the start of every card-add session.
+
+**Also available at:** `GET /cardtokens/init`
+
+## Request
+
+```
+GET /customer/tokens/init
+```
+
+No request body.
+
+## Response
+
+```json
+{
+  "public_key": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA...\n-----END PUBLIC KEY-----",
+  "public_key_name": "key-2024-01"
+}
+```
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `public_key` | `string` | PEM-formatted RSA-2048 public key |
+| `public_key_name` | `string` | Key identifier — include as `public_key_name` when creating a card token |
+
+## Usage
+
+Encrypt the card number and CVV with PKCS#1 v1.5 or OAEP padding using this public key before including them in `POST /customer/tokens`.
+
+```javascript
+// Example using SubtleCrypto (browser)
+const importedKey = await crypto.subtle.importKey(
+  'spki',
+  pemToDer(publicKey),
+  { name: 'RSA-OAEP', hash: 'SHA-256' },
+  false,
+  ['encrypt']
+);
+const encrypted = await crypto.subtle.encrypt(
+  { name: 'RSA-OAEP' },
+  importedKey,
+  new TextEncoder().encode(cardNumber)
+);
+```
+
+<Warning>
+Do not cache this key across checkout sessions. Key rotation happens server-side; using a stale key will result in a tokenization failure.
+</Warning>
