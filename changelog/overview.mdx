@@ -1,0 +1,39 @@
+---
+title: Changelog
+description: New features, improvements, and fixes to the Noon Payment API
+---
+
+<Update label="June 5, 2026" tags={["new", "improved"]}>
+
+## New onboarding flow for marketplaces
+
+Onboarding a new marketplace or business unit onto the payment service is now a documented, repeatable process. Teams launching a new vertical or partner brand can follow a single guide to register the marketplace, wire up event topics, and enable the right mix of payment methods per country.
+
+See [Onboarding a new business](/integration/onboarding).
+
+## Expanded BNPL coverage
+
+Buy Now Pay Later is live across five providers in the MENA region:
+
+- **Tabby** and **Tamara** — Pay-in-installments and Pay Later in AE and SA
+- **valU**, **Souhoola**, and **Halan** — Installment plans in EG
+
+Each provider exposes an eligibility check so you can show the option only when the customer qualifies. See [BNPL integration](/integration/bnpl).
+
+## Subscriptions (MIT) generally available
+
+Recurring billing via merchant-initiated transactions is documented and ready to integrate. Verify a card with a penny-drop authorization, store the returned `subscription_id`, then charge in the future without re-authentication or 3DS. Works with stored cards, Apple Pay, and Google Pay.
+
+See [Subscriptions](/integration/subscriptions).
+
+## Apple Pay and Google Pay across MENA
+
+Wallet payments are supported across all five countries (AE, SA, EG, KW, BH). UAE Apple Pay transactions are pinned to `NOON_PAY` for certificate handling; other countries route across `NOON_PAY` and `ADYEN` based on provider weights.
+
+See [Apple Pay](/integration/apple-pay) and [Google Pay](/integration/google-pay).
+
+## Card tokenization with EMI enrichment
+
+Stored cards now return available EMI plans alongside the card list, so checkout can surface installment options without a second round-trip. Set defaults, update nicknames, and delete tokens through the [Card Tokens API](/payment-api-reference/cards/list).
+
+</Update>
